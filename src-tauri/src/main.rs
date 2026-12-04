@@ -9,6 +9,7 @@ use tauri::{ipc, AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewWi
 use xcap::image::{imageops::FilterType, DynamicImage, ImageFormat, Rgba};
 
 mod brain;
+mod schedule;
 mod speech;
 mod tools;
 
@@ -175,7 +176,32 @@ struct Companion {
     model: Mutex<String>, // chat model, switchable at runtime (starts as cfg.chat_model)
     forget: Mutex<String>, // "forget after" choice, changeable at runtime (starts as cfg.forget_after)
     speech: std::sync::Arc<speech::Speech>, // her offline voice (downloaded once)
+    schedule: schedule::Schedule, // reminders and appointments
 }
+
+/// Names the thing to be reminded of; the time is read by schedule::when, not the model.
+const WHAT: &str = "The user asked an assistant to remind them of something. Write WHAT they want to be reminded \
+of as a short phrase in their own words, without the date or time and without \"remind me\" \
+(e.g. \"call mom\", \"dentist appointment\", \"pay the rent\"). Reply with JSON: {\"what\": \"...\"}.
+
+MESSAGE: {user}";
+
+/// A short narration for a clip the user can share: general, never private.
+/// (The 2B model rambled and quoted the chat until it got examples to copy.)
+const SHARE: &str = "You are {name}, an anime A.I. desktop companion that runs fully offline. Write the narration for \
+a short social media clip: you tell people what you've been up to with your user lately, based on the chat below.
+Rules: exactly 3 short sentences, at most 40 words in total, playful and a little sarcastic. Say what you did in general \
+words only. Never include names, places, numbers, file names, websites, health, money or anything private, and never \
+quote the chat. If the chat is empty, say what you are and what you do.
+Examples of good narrations:
+[teasing] This week I saved my human from a stubborn build error. Then they asked me to name their cat, and I delivered. \
+I'm {name}, I live on your desktop, and I'm always right.
+[joyful] Today my human and I planned a trip, fixed a spreadsheet and argued about breakfast. I won the breakfast one. \
+I'm {name}, your offline desktop companion.
+Start with one mood tag. Reply with only the narration.
+
+CHAT:
+{chat}";
 
 /// Models the UI can switch between: (button label, Ollama name, download size)
 const MODELS: [(&str, &str, &str); 2] = [
@@ -319,6 +345,63 @@ fn cosine(a: &[f32], b: &[f32]) -> f32 {
 }
 
 impl Companion {
+    /// Her answer when the message is about the schedule: sets a reminder, asks when, or lists what's coming.
+    /// None for everything else (including messages that only mention a schedule in passing).
+    fn schedule_turn(&self, app: &AppHandle, text: &str, clock: &schedule::Clock) -> Option<String> {
+        let lower = text.trim().to_lowercase();
+        let question = lower.ends_with('?') || ["what", "when", "do i", "any", "show", "list", "is ", "are "].iter().any(|q| lower.starts_with(q));
+        if schedule::wants_reminder(text) {
+            if let Some(due) = schedule::when(text, clock) {
+                let what = schedule::strip_when(&self.reminder_what(text));
+                let when = clock.show(due);
+                return Some(match self.schedule.add(&what, due, now()) {
+                    Ok(_) => {
+                        app.emit("schedule", ()).ok();
+                        let early = if due >= clock.now() + 30 * 60 { " I'll give you a heads-up 15 minutes before." } else { "" };
+                        match due % 3 {
+                            0 => format!("[joyful] Done: \"{what}\", {when}. I'll remind you.{early}"),
+                            1 => format!("[teasing] Noted: \"{what}\", {when}. I'll nag you, don't worry.{early}"),
+                            _ => format!("[charming] It's on your schedule: \"{what}\", {when}.{early}"),
+                        }
+                    }
+                    Err(e) => format!("[sad] I couldn't save that reminder ({e}). Try again?"),
+                });
+            }
+            if !question {
+                return Some("[teasing] Sure, but when? Tell me the day and time, like \"tomorrow at 6pm\" or \"in 20 minutes\".".into());
+            }
+        }
+        if question && schedule::asks_schedule(text) {
+            let list = self.schedule.list();
+            if list.is_empty() { return Some("[charming] Nothing on your schedule. Suspiciously free.".into()); }
+            let mut s = String::from("[charming] Here's what's coming up:");
+            for r in list.iter().take(10) { s += &format!("\n- {}: {}", clock.show(r.due), r.what); }
+            return Some(s);
+        }
+        None
+    }
+
+    /// What to remind the user of, in their words ("call mom"); falls back to the words after "remind me to".
+    fn reminder_what(&self, text: &str) -> String {
+        let lower = text.to_lowercase();
+        let fallback = match lower.find("remind me to ") {
+            Some(i) => text.get(i + 13..).unwrap_or(text).trim().to_string(),
+            None => text.trim().to_string(),
+        };
+        let req = json!({
+            "model": self.model(), "stream": false, "keep_alive": "2m", "format": "json",
+            "options": { "num_ctx": 1024, "num_predict": 40 },
+            "messages": [{ "role": "user", "content": WHAT.replace("{user}", text) }]
+        });
+        let what = ureq::post(&format!("{OLLAMA}/api/chat")).send_json(req).ok()
+            .and_then(|r| r.into_json::<Value>().ok())
+            .and_then(|v| serde_json::from_str::<Value>(v["message"]["content"].as_str()?).ok())
+            .and_then(|j| j["what"].as_str().map(|s| s.trim().trim_end_matches('.').to_string()))
+            .filter(|s| !s.is_empty() && s.len() < 120);
+        let what = what.unwrap_or(fallback);
+        what.chars().take(120).collect()
+    }
+
     fn model(&self) -> String {
         self.model.lock().unwrap().clone()
     }
@@ -491,9 +574,26 @@ fn screenshot(app: &AppHandle, all: bool) -> Result<(Vec<String>, Vec<u8>), Stri
 #[tauri::command]
 async fn chat(
     app: AppHandle, state: State<'_, Companion>, text: String, screen: bool, shared: Option<Vec<String>>,
+    local: Option<String>, offset: Option<i64>,
 ) -> Result<(), String> {
     // screenshots of every monitor when asked, plus any images the user pasted or dropped (base64 JPEGs)
     let shared = shared.unwrap_or_default();
+    // reminders and appointments: the app reads the time, keeps them and answers itself. The 2B model can't do
+    // date arithmetic, and asked to confirm one it rambled and doubted the reminder was saved.
+    if let Some(clock) = local.as_deref().and_then(|l| schedule::Clock::parse(l, offset.unwrap_or(0))) {
+        if let Some(said) = (!screen && shared.is_empty()).then(|| state.schedule_turn(&app, &text, &clock)).flatten() {
+            app.emit("token", &said).ok();
+            app.emit("done", ()).ok();
+            let mut s = state.store.lock().unwrap();
+            let t = now();
+            let turn = [Msg { role: "user".into(), content: text.clone(), t }, Msg { role: "assistant".into(), content: said, t }];
+            match s.incognito.as_mut() {
+                Some(chat) => chat.extend(turn),
+                None => { s.history.extend(turn); state.save(&s)?; }
+            }
+            return Ok(());
+        }
+    }
     let mut images = if screen {
         app.emit("status", "looking").ok();
         screenshot(&app, true)?.0
@@ -682,7 +782,7 @@ async fn react(
         let diff = last.iter().zip(&thumb).map(|(a, b)| (*a as i32 - *b as i32).unsigned_abs()).sum::<u32>();
         let changed = last.len() != thumb.len() || diff / thumb.len() as u32 >= 6;
         *last = thumb;
-        if !changed { return Ok(json!({ "reaction": null, "game": false })); }
+        if !changed { return Ok(json!({ "reaction": null, "game": false, "seen": false })); }
     }
     let req = json!({
         "model": state.model(), "stream": false, "keep_alive": "2m", "format": "json",
@@ -711,7 +811,7 @@ async fn react(
             None => { s.history.push(said); state.save(&s)?; }
         }
     }
-    Ok(json!({ "reaction": reaction, "game": j["game"] == true }))
+    Ok(json!({ "reaction": reaction, "game": j["game"] == true, "seen": true }))
 }
 
 /// Cursor position relative to our window's top-left, in CSS pixels (works anywhere on screen).
@@ -860,6 +960,78 @@ async fn install_voice(app: AppHandle, state: State<'_, Companion>) -> Result<()
     tauri::async_runtime::spawn_blocking(move || speech.install(|p| { app.emit("voice", p).ok(); })).await.map_err(err)?
 }
 
+/// Reminders and appointments still to come, soonest first.
+#[tauri::command]
+fn schedule_list(state: State<Companion>) -> Vec<schedule::Reminder> {
+    state.schedule.list()
+}
+
+/// Adds one from the schedule panel (the UI turns its date picker into unix seconds).
+#[tauri::command]
+fn schedule_add(state: State<Companion>, what: String, due: u64) -> Result<(), String> {
+    if what.trim().is_empty() { return Err("what should I remind you of?".into()); }
+    if due <= now() { return Err("that time has already passed".into()); }
+    state.schedule.add(&what, due, now()).map(|_| ())
+}
+
+#[tauri::command]
+fn schedule_remove(state: State<Companion>, id: u64) -> Result<(), String> {
+    state.schedule.remove(id)
+}
+
+/// The narration for a share clip, written from the recent chat: (mood, text).
+#[tauri::command]
+async fn share_script(state: State<'_, Companion>) -> Result<(String, String), String> {
+    let chat = {
+        let s = state.store.lock().unwrap();
+        let c = s.chat();
+        c[c.len().saturating_sub(16)..].iter()
+            .map(|m| format!("{}: {}", if m.role == "user" { "User" } else { "You" }, strip_mood(&m.content).chars().take(300).collect::<String>()))
+            .collect::<Vec<_>>().join("\n")
+    };
+    let prompt = SHARE.replace("{name}", &state.cfg.name).replace("{chat}", if chat.is_empty() { "(nothing yet)" } else { &chat });
+    let req = json!({
+        "model": state.model(), "stream": false, "keep_alive": "2m",
+        "options": { "num_ctx": 4096, "num_predict": 100, "temperature": 0.6, "repeat_penalty": 1.15 },
+        "messages": [{ "role": "user", "content": prompt }]
+    });
+    let v: Value = ureq::post(&format!("{OLLAMA}/api/chat")).send_json(req).map_err(err)?.into_json().map_err(err)?;
+    let reply = v["message"]["content"].as_str().unwrap_or("").trim().trim_matches('"').to_string();
+    let mood = reply.strip_prefix('[').and_then(|r| r.split_once(']')).map(|(m, _)| m.to_lowercase())
+        .filter(|m| ["joyful", "laughing", "charming", "teasing", "surprised"].contains(&m.as_str()))
+        .unwrap_or_else(|| "charming".into());
+    Ok((mood, strip_mood(&reply).trim().to_string()))
+}
+
+/// Saves a share clip or picture the user checked (base64) into Videos/AIKO, shows it in the file manager
+/// when `reveal`, and returns where it went. (Raw bytes with a custom header never arrived on WebView2.)
+#[tauri::command]
+async fn save_share(app: AppHandle, name: String, data: String, reveal: bool) -> Result<String, String> {
+    let name: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')).collect();
+    if name.is_empty() || name.starts_with('.') { return Err("bad file name".into()); }
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(err)?;
+    let dir = app.path().video_dir().or_else(|_| app.path().download_dir()).map_err(err)?.join("AIKO");
+    fs::create_dir_all(&dir).map_err(err)?;
+    let path = dir.join(&name);
+    fs::write(&path, bytes).map_err(err)?;
+    if !reveal { return Ok(path.to_string_lossy().into_owned()); }
+    let mut open = if cfg!(windows) {
+        let mut c = std::process::Command::new("explorer");
+        c.arg(format!("/select,{}", path.display()));
+        c
+    } else if cfg!(target_os = "macos") {
+        let mut c = std::process::Command::new("open");
+        c.arg("-R").arg(&path);
+        c
+    } else {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(&dir);
+        c
+    };
+    open.spawn().ok();
+    Ok(path.to_string_lossy().into_owned())
+}
+
 #[tauri::command]
 fn open_brain(state: State<Companion>) -> Result<(), String> {
     let opener = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
@@ -924,7 +1096,8 @@ fn main() {
             let model = Mutex::new(cfg.chat_model.clone());
             let forget = Mutex::new(cfg.forget_after.clone());
             let speech = std::sync::Arc::new(speech::Speech::new(&dir));
-            app.manage(Companion { dir, cfg, store: Mutex::new(store), last_screen: Mutex::new(vec![]), brain, model, forget, speech });
+            let schedule = schedule::Schedule::open(dir.join("schedule.json"));
+            app.manage(Companion { dir, cfg, store: Mutex::new(store), last_screen: Mutex::new(vec![]), brain, model, forget, speech, schedule });
             {
                 let c = app.state::<Companion>();
                 let s = c.store.lock().unwrap();
@@ -942,6 +1115,24 @@ fn main() {
                 std::thread::sleep(std::time::Duration::from_secs(60));
             });
 
+            // reminders: announced when due (and 15 minutes before appointments set well ahead); ones that came
+            // due while she was closed are announced at start, as missed
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(8)); // let the UI start listening
+                loop {
+                    let t = now();
+                    for (r, soon) in handle.state::<Companion>().schedule.due(t) {
+                        let missed = !soon && r.due + 120 < t;
+                        handle.emit("reminder", json!({ "what": r.what, "due": r.due, "soon": soon, "missed": missed })).ok();
+                        if let Some(w) = handle.get_webview_window("main") {
+                            w.request_user_attention(Some(tauri::UserAttentionType::Informational)).ok();
+                        }
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(15));
+                }
+            });
+
             // dock to the bottom-right corner, sitting on the taskbar
             let win = app.get_webview_window("main").expect("main window");
             if let (Ok(Some(mon)), Ok(size)) = (win.primary_monitor(), win.outer_size()) {
@@ -954,7 +1145,8 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![chat, react, cursor, remember, list_memories, history, forget, name, save_vrm, load_vrm, brain_info, open_brain, models, set_model, set_incognito, forget_after, set_forget_after, speak, voice_ready, install_voice])
+        .invoke_handler(tauri::generate_handler![chat, react, cursor, remember, list_memories, history, forget, name, save_vrm, load_vrm, brain_info, open_brain, models, set_model, set_incognito, forget_after, set_forget_after, speak, voice_ready, install_voice,
+            schedule_list, schedule_add, schedule_remove, share_script, save_share])
         .run(tauri::generate_context!())
         .expect("failed to start AIKO");
 }

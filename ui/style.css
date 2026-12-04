@@ -26,6 +26,33 @@ button:hover { background: #44475a; }
 #menu .label { font-size: 11px; color: #c9c9d6; }
 #forget { display: flex; gap: 2px; }
 #forget button { flex: 1; font-size: 11px; padding: 4px 5px; }
+#breaks { display: flex; gap: 2px; }
+#breaks button { flex: 1; font-size: 11px; padding: 4px 5px; }
+#breaks button.on { background: #8ab4f8; color: #1e1f24; }
+/* schedule and share panels, over her like the chat history */
+.panel { position: absolute; inset: 32px 40px 6px 6px; background: rgba(22, 24, 32, .92);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 12px; padding: 8px; z-index: 4;
+  display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overflow-x: hidden; }
+.panel[hidden] { display: none; }
+.panel .title { font-weight: 600; }
+.panel .row { display: flex; gap: 6px; }
+.panel .row button { flex: 1; }
+.panel .label { font-size: 11px; color: #c9c9d6; }
+.panel input, .panel textarea { background: rgba(255, 255, 255, .08); color: #f2f2f5; border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 6px; padding: 4px 6px; font: inherit; min-width: 0; color-scheme: dark; }
+.panel textarea { resize: none; flex-shrink: 0; }
+#sharebox > * { flex-shrink: 0; }
+#schedule ul { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; }
+#schedule li { display: flex; gap: 6px; align-items: start; padding: 5px 0; border-bottom: 1px solid #333; }
+#schedule li span { flex: 1; }
+#schedule li b { display: block; font-size: 11px; font-weight: 500; color: #8ab4f8; }
+#schedadd { display: flex; flex-direction: column; gap: 4px; }
+#schedule > button { align-self: flex-end; }
+#sharevideo { width: 100%; max-height: 180px; background: #000; border-radius: 8px; }
+#sharecheck { font-size: 11px; display: flex; gap: 6px; align-items: start; }
+#sharecheck span { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+#sharecheck[hidden] { display: none; }
+#sharesave:disabled { opacity: .45; }
 #forget button.on, #incognito.on, #more.on { background: #8ab4f8; color: #1e1f24; }
 /* incognito: her message box says so, and stays dashed while it's on */
 body.incognito #ask { border: 1px dashed #b39ddb; }

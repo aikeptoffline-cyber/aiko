@@ -129,7 +129,10 @@ async function send(text, screen, shared = []) {
   forcedMood = null;
   setState('thinking', 'thinking…');
   try {
-    await invoke('chat', { text, screen, shared });
+    // her clock: the schedule reads "tomorrow at 6" against the user's local time
+    const d = new Date();
+    const local = `${d.toLocaleDateString('sv-SE')} ${d.toTimeString().slice(0, 8)}`;
+    await invoke('chat', { text, screen, shared, local, offset: d.getTimezoneOffset() });
   } catch (err) {
     say(`(${err} - is Ollama running?)`);
   } finally {
@@ -195,16 +198,15 @@ $('model').onclick = async () => {
   }
 };
 
-// voice: on (speaks) -> quiet (text only) -> taped (silent: no voice, no comments of her own), remembered
+// voice: quiet (text only) -> taped (silent: no voice, no comments of her own) -> on (speaks)
 const VOICE = {
   on: { icon: '🔊', next: 'quiet', tip: () => (voice.name() ? `Voice on (${voice.name()}). Click for quiet: text only`
     : 'Voice on (getting her voice ready). Click for quiet: text only') },
   quiet: { icon: '🔇', next: 'taped', tip: () => 'Quiet: she replies in text, no audio. Click to tape her mouth' },
   taped: { icon: '🤐', next: 'on', tip: () => 'Taped: no voice and no comments of her own. Click to let her speak' },
 };
-let voiceMode = 'on';
-try { voiceMode = { off: 'quiet' }[localStorage.getItem('voice')] ?? localStorage.getItem('voice') ?? 'on'; } catch {}
-if (!VOICE[voiceMode]) voiceMode = 'on';
+// she always starts quiet (text only); 🔇 -> 🔊 turns her voice on for the session
+let voiceMode = 'quiet';
 const showVoice = () => {
   $('voice').textContent = VOICE[voiceMode].icon;
   $('voice').title = VOICE[voiceMode].tip();
@@ -227,7 +229,6 @@ setTimeout(getVoice, 1500); // voice_ready answers first
 $('voice').onclick = () => {
   voiceMode = VOICE[voiceMode].next;
   if (voiceMode !== 'on') voice.stop();
-  try { localStorage.setItem('voice', voiceMode); } catch {}
   showVoice();
   getVoice();
 };
@@ -243,7 +244,7 @@ setInterval(async () => {
     lastPos = c;
     lastMove = Date.now();
     if (asleep) { asleep = false; setState('idle'); avatar.emotion('joyful'); }
-  } else if (!asleep && !busy && !voice.speaking() && Date.now() - lastMove > 5 * 60000) {
+  } else if (!asleep && !busy && !gaming && !voice.speaking() && Date.now() - lastMove > 5 * 60000) { // gamepads don't move the mouse
     asleep = true;
     setState('sleeping', 'zzz…');
   }
@@ -274,22 +275,193 @@ $('journal').onclick = async () => {
   say(`Screen journal on. When your screen changes, I'll add one line about what you're doing (app and task, never passwords, messages, names or numbers) to ${dir}\\Screen journal\\<date>.md. You can read, edit or delete it any time. Click 📓 again to stop.`);
 };
 
-// every 45 s, or every 15 s while you're playing a game so she can cheer and groan along
-let gaming = false;
-async function glance() {
-  if (((!watching || voiceMode === 'taped') && !journaling) || busy || asleep) return;
-  const d = new Date();
-  const args = { chime: watching && voiceMode !== 'taped', journal: journaling, date: d.toLocaleDateString('sv-SE'), time: d.toTimeString().slice(0, 5) };
-  const result = await invoke('react', args).catch((err) => { $('status').textContent = `glance failed: ${err}`; });
-  gaming = !!result?.game;
-  if (!result?.reaction || busy) return;
+// something she says on her own (a glance, a reminder, a break): spoken unless she's quiet or taped
+function announce(text, mood) {
+  if (busy) return setTimeout(() => announce(text, mood), 3000); // not over the top of a reply
   say('');
   head = '';
-  onToken(result.reaction);
+  onToken(text);
+  if (mood) avatar.emotion(mood);
   setState('talking');
   voice.flush();
   voice.whenQuiet(() => setTimeout(() => { if (!busy) setState('idle'); }, 1500));
 }
+
+// gaming break reminder: glances tell whether a game is on; after the chosen time of play she asks you to take
+// a break, then again every 30 minutes. Ten minutes without a game ends the session.
+let breakAfter = 2;
+try { breakAfter = Number(localStorage.getItem('breakAfter') ?? 2); } catch {}
+const showBreaks = () => $('breaks').querySelectorAll('button').forEach((b) => {
+  b.classList.toggle('on', Number(b.dataset.v) === breakAfter);
+  b.setAttribute('aria-checked', Number(b.dataset.v) === breakAfter);
+});
+showBreaks();
+$('breaks').onclick = (e) => {
+  const v = e.target.dataset?.v;
+  if (v === undefined) return;
+  breakAfter = Number(v);
+  try { localStorage.setItem('breakAfter', v); } catch {}
+  showBreaks();
+  say(breakAfter ? `Okay. After ${breakAfter === 1 ? 'an hour' : `${breakAfter} hours`} of gaming I'll tell you to take a break. You'll hate me a little.`
+    : 'No more gaming break reminders. Your eyes are on their own now.');
+};
+const hours = (ms) => {
+  const h = Math.round(ms / 1800000) / 2; // to the half hour
+  return h <= 1 ? 'an hour' : h === 1.5 ? 'an hour and a half' : `${h} hours`;
+};
+const BREAK = [
+  (h) => ['teasing', `You've been gaming for ${h}. Your eyes are filing a complaint. Pause it, stand up, drink some water. I'll guard your save.`],
+  (h) => ['charming', `Hey, ${h} of play already. Five minutes away from the screen, stretch a little, then go win again?`],
+  (h) => ['surprised', `${h[0].toUpperCase() + h.slice(1)} of gaming? Take a break: rest your eyes, roll your shoulders, grab a snack. The game will still be there.`],
+  (h) => ['angry', `${h[0].toUpperCase() + h.slice(1)} straight. Break time, and I'm not negotiating. Water, stretch, look at something far away.`],
+];
+let playStart = 0, lastGame = 0, nextNudge = 0;
+function trackPlay(isGame) {
+  const now = Date.now();
+  if (isGame) {
+    if (!playStart || now - lastGame > 10 * 60000) { playStart = now; nextNudge = breakAfter * 3600000; }
+    lastGame = now;
+  } else if (playStart && now - lastGame > 10 * 60000) {
+    playStart = 0;
+  }
+  if (!playStart || !breakAfter || now - playStart < nextNudge) return;
+  const [mood, text] = BREAK[Math.floor(Math.random() * BREAK.length)](hours(now - playStart));
+  announce(`[${mood}] ${text}`, mood);
+  nextNudge = now - playStart + 30 * 60000;
+}
+
+// every 45 s, or every 15 s while you're playing a game so she can cheer and groan along
+let gaming = false;
+async function glance() {
+  const chime = watching && voiceMode !== 'taped';
+  if ((!chime && !journaling && !breakAfter) || busy || asleep) return;
+  const d = new Date();
+  const args = { chime, journal: journaling, date: d.toLocaleDateString('sv-SE'), time: d.toTimeString().slice(0, 5) };
+  const result = await invoke('react', args).catch((err) => { $('status').textContent = `glance failed: ${err}`; });
+  if (!result) return;
+  gaming = !!result.game || (gaming && !result.seen); // an unchanged screen says nothing about the game
+  if (result.seen !== false || result.game) trackPlay(!!result.game);
+  if (!result.reaction || busy) return;
+  announce(result.reaction);
+}
+
+// reminders and appointments from the backend, when due (and 15 minutes before)
+const at = (due) => new Date(due * 1000).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+listen('reminder', (e) => {
+  const { what, due, soon, missed } = e.payload;
+  if (soon) announce(`[surprised] Heads up: ${what}, at ${new Date(due * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. That's in 15 minutes.`, 'surprised');
+  else if (missed) announce(`[sad] While I was closed, you had this for ${at(due)}: ${what}. I hope you made it.`, 'sad');
+  else announce(`[joyful] Reminder: ${what}. Right now!`, 'joyful');
+  if (!$('schedule').hidden) showSchedule();
+});
+
+async function showSchedule() {
+  const list = $('schedule').querySelector('ul');
+  const items = await invoke('schedule_list');
+  list.replaceChildren(...(items.length ? items.map((r) => {
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    const when = document.createElement('b');
+    when.textContent = at(r.due);
+    span.append(when, r.what);
+    const del = document.createElement('button');
+    del.textContent = 'Remove';
+    del.onclick = async () => { await invoke('schedule_remove', { id: r.id }); showSchedule(); };
+    li.append(span, del);
+    return li;
+  }) : [Object.assign(document.createElement('li'), { textContent: 'Nothing coming up. Add one below, or tell me: "remind me to call mom tomorrow at 6".' })]));
+  $('schedule').hidden = false;
+}
+listen('schedule', () => { if (!$('schedule').hidden) showSchedule(); });
+$('sched').onclick = () => { openMenu(false); showSchedule(); };
+$('schedclose').onclick = () => { $('schedule').hidden = true; };
+$('schedadd').onsubmit = async (e) => {
+  e.preventDefault();
+  const what = $('schedwhat').value.trim();
+  const when = $('schedwhen').value ? new Date($('schedwhen').value) : null;
+  if (!what || !when) return say('Tell me what, and pick a day and time.');
+  try {
+    await invoke('schedule_add', { what, due: Math.floor(when.getTime() / 1000) });
+    $('schedwhat').value = '';
+    $('schedwhen').value = '';
+    showSchedule();
+  } catch (err) { say(`I couldn't add that: ${err}`); }
+};
+
+// share a clip: she writes what she's been up to, narrates it over a picture of herself, and you check the
+// video before it's saved; posting is up to you
+let clip = null;
+const shareStatus = (t) => { $('sharestatus').textContent = t; };
+function resetClip() {
+  clip = null;
+  $('sharevideo').hidden = true;
+  $('sharevideo').removeAttribute('src');
+  $('sharecheck').hidden = true;
+  $('shareok').checked = false;
+  $('sharesave').disabled = true;
+}
+let shareMood = 'charming';
+async function writeShare() {
+  resetClip();
+  $('sharetext').value = '';
+  $('sharetext').placeholder = 'She\'s writing…';
+  shareStatus('');
+  try {
+    const [mood, text] = await invoke('share_script');
+    shareMood = mood;
+    $('sharetext').value = text;
+  } catch (err) {
+    shareStatus(`She couldn't write it (${err}). Type what she should say.`);
+  }
+  $('sharetext').placeholder = 'What she\'ll say…';
+}
+$('share').onclick = () => { openMenu(false); $('sharebox').hidden = false; if (!$('sharetext').value) writeShare(); };
+$('sharewrite').onclick = writeShare;
+$('sharetext').oninput = resetClip; // a changed script needs a new clip, and a new check
+$('shareclose').onclick = () => { $('sharebox').hidden = true; };
+$('sharemake').onclick = async () => {
+  const text = $('sharetext').value.trim();
+  if (!text) return shareStatus('Write something for her to say first.');
+  resetClip();
+  $('sharemake').disabled = true;
+  try {
+    await voice.install((p) => shareStatus(`downloading her voice… ${p}%`));
+    const { makeClip } = await import('./share.js');
+    clip = await makeClip(text, shareMood, shareStatus);
+    $('sharevideo').src = URL.createObjectURL(clip.video);
+    $('sharevideo').hidden = false;
+    $('sharecheck').hidden = false;
+    shareStatus('Watch it all the way through, then tick the box to save it.');
+  } catch (err) {
+    shareStatus(`Couldn't make the clip: ${err.message ?? err}`);
+  } finally {
+    $('sharemake').disabled = false;
+  }
+};
+$('shareok').onchange = () => { $('sharesave').disabled = !($('shareok').checked && clip); };
+$('sharesave').onclick = async () => {
+  if (!clip || !$('shareok').checked) return;
+  const d = new Date();
+  const stamp = `${d.toLocaleDateString('sv-SE')}-${d.toTimeString().slice(0, 8)}`.replace(/[-:]/g, '');
+  $('sharesave').disabled = true;
+  shareStatus('saving…');
+  try {
+    const base64 = (blob) => new Promise((ok, fail) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result).split(',')[1]);
+      r.onerror = () => fail(r.error);
+      r.readAsDataURL(blob);
+    });
+    const save = async (blob, name, reveal) => invoke('save_share', { name, data: await base64(blob), reveal });
+    await save(clip.picture, `aiko-${stamp}.png`, false);
+    const path = await save(clip.video, `aiko-${stamp}.${clip.ext}`, true);
+    shareStatus(`Saved: ${path} (and a picture next to it). Post it wherever you like.`);
+  } catch (err) {
+    shareStatus(`Couldn't save it: ${err}`);
+  } finally {
+    $('sharesave').disabled = !($('shareok').checked && clip);
+  }
+};
 (function glanceLoop() {
   setTimeout(async () => { await glance(); glanceLoop(); }, gaming ? 15000 : 45000);
 })();

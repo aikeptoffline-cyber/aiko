@@ -36,10 +36,37 @@
     <div id="forget" role="radiogroup" aria-label="Forget after">
       <button data-v="never">Never</button><button data-v="day">Day</button><button data-v="week">Week</button><button data-v="month">Month</button><button data-v="year">Year</button>
     </div>
+    <button id="sched" title="Reminders and appointments. Or just tell her: remind me to call mom tomorrow at 6">📅 Schedule</button>
+    <button id="share" title="Make a short clip of her telling what she's been up to, to check and post">🎬 Share a clip</button>
+    <div class="label">Gaming break reminder after</div>
+    <div id="breaks" role="radiogroup" aria-label="Gaming break reminder after">
+      <button data-v="0">Off</button><button data-v="1">1 h</button><button data-v="2">2 h</button><button data-v="3">3 h</button>
+    </div>
     <button id="quit" title="Close AIKO">⏻ Quit</button>
   </div>
   <div id="memories" hidden><ul></ul><button id="memclose">Close</button></div>
   <div id="history" hidden><div class="log"></div><button id="histclose">Close</button></div>
+  <!-- schedule: what's coming up, and a quick way to add one by hand -->
+  <div id="schedule" class="panel" hidden>
+    <div class="title">Schedule</div>
+    <ul></ul>
+    <form id="schedadd">
+      <input id="schedwhat" placeholder="Remind me to…" autocomplete="off">
+      <input id="schedwhen" type="datetime-local">
+      <button>Add</button>
+    </form>
+    <button id="schedclose">Close</button>
+  </div>
+  <!-- share: she writes and narrates a clip; you check it before it's saved for posting -->
+  <div id="sharebox" class="panel" hidden>
+    <div class="title">Share a clip</div>
+    <textarea id="sharetext" rows="4" placeholder="What she'll say…"></textarea>
+    <div class="row"><button id="sharewrite">↻ Write again</button><button id="sharemake">🎬 Make clip</button></div>
+    <video id="sharevideo" controls playsinline hidden></video>
+    <label id="sharecheck" hidden><input type="checkbox" id="shareok"><span>I watched it: no names, messages, passwords or anything private.</span></label>
+    <div class="row"><button id="sharesave" disabled>💾 Save to post</button><button id="shareclose">Close</button></div>
+    <div id="sharestatus" class="label"></div>
+  </div>
   <!-- the chat box in front of her: her replies above your message box, at most half her height -->
   <div id="side">
   <div id="bubble" hidden></div>
