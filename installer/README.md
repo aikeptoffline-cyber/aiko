@@ -4,7 +4,7 @@ The ready-made installers are on the **[Releases page](https://github.com/aikept
 
 ## Windows 10/11
 
-**[Download AIKO-Setup-2.9.0-beta.exe](https://github.com/aikeptoffline-cyber/aiko/releases/download/v2.9.0/AIKO-Setup-2.9.0-beta.exe)** and run it.
+**[Download AIKO-Setup-2.10.0-beta.exe](https://github.com/aikeptoffline-cyber/aiko/releases/download/v2.10.0/AIKO-Setup-2.10.0-beta.exe)** and run it.
 
 It installs WebView2 and Ollama if they're missing, asks **2B or 4B** and downloads only the model you pick. The beta isn't code-signed yet: when Windows warns you, choose "More info", then "Run anyway".
 

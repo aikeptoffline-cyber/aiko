@@ -1,10 +1,10 @@
-﻿AIKO 2.9.0 BETA - NOTES FOR TESTERS
+﻿AIKO 2.10.0 BETA - NOTES FOR TESTERS
 =====================================
 
 Thanks for testing! AIKO (A.I. Kept Offline) is an anime desktop companion that runs her AI entirely on your PC.
 
 INSTALLING
-- Run AIKO-Setup-2.9.0-beta.exe. It installs for your Windows user only (no admin needed).
+- Run AIKO-Setup-2.10.0-beta.exe. It installs for your Windows user only (no admin needed).
 - Windows may say "Windows protected your PC": click "More info", then "Run anyway".
   (The beta isn't code-signed yet.)
 - If Windows says Smart App Control blocked it, the beta can't run on that PC yet. Please tell us.

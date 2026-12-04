@@ -12,7 +12,7 @@ Every installer asks which brain size you want and downloads only that one (plus
 
 You can switch later with the **2B / 4B** button; the other model downloads the first time you switch.
 
-**Windows 10/11:** **[download AIKO-Setup-2.9.0-beta.exe](https://github.com/aikeptoffline-cyber/aiko/releases/download/v2.9.0/AIKO-Setup-2.9.0-beta.exe)** (all versions are on [Releases](../../releases)) and run it. It installs WebView2 and Ollama if they're missing. The beta isn't code-signed: choose "More info" and "Run anyway".
+**Windows 10/11:** **[download AIKO-Setup-2.10.0-beta.exe](https://github.com/aikeptoffline-cyber/aiko/releases/download/v2.10.0/AIKO-Setup-2.10.0-beta.exe)** (all versions are on [Releases](../../releases)) and run it. It installs WebView2 and Ollama if they're missing. The beta isn't code-signed: choose "More info" and "Run anyway".
 
 **macOS 11+ and Linux (x86_64):**
 ```bash

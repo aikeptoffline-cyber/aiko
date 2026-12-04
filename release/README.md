@@ -1,6 +1,6 @@
-﻿# AIKO 2.9.0 beta
+﻿# AIKO 2.10.0 beta
 
-`AIKO-Setup-2.9.0-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
+`AIKO-Setup-2.10.0-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
 
 Before the first run:
 1. Install Ollama: https://ollama.com
@@ -9,6 +9,11 @@ Before the first run:
 
 Memory, settings (`config.json`) and an optional `model.vrm` are kept in `%APPDATA%\local.companion`.
 
+## New in 2.10.0 beta
+- **Schedule:** tell her "remind me to call mom tomorrow at 6" or "I have a dentist appointment on Friday at 3pm" and she reminds you on time (15 minutes ahead too, for appointments set well in advance). Reminders that came due while she was closed are announced when she starts. Ask "what's on my schedule?", or use ☰ → 📅 Schedule to see, add and remove them.
+- **Gaming break reminder:** after 1, 2 (default) or 3 hours of play that she sees on your screen, she tells you to take a break, then again every 30 minutes. ☰ to choose, or turn it off. She no longer falls asleep while you game with a controller.
+- **Share a clip:** ☰ → 🎬 Share a clip. She writes a short, general narration of what she's been up to (no names or private details), you can edit it, and she records a vertical video of herself saying it in her voice, plus a picture. Nothing is posted: you watch it, tick that nothing private is in it, and it's saved to `Videos\AIKO` for you to post.
+- **Starts quiet:** she always opens in text-only mode; click 🔇 to cycle to taped or speaking.
 ## New in 2.9.0 beta
 - **macOS and Linux:** `.dmg` for Apple Silicon and Intel Macs; `.deb`, `.rpm` and `.AppImage` for Linux, plus `installer/install.sh`, which installs Ollama, asks 2B or 4B and downloads only that model, then installs AIKO.
 - **Her own voice, everywhere:** an offline neural voice (Piper "Kristin", public domain) instead of the operating system's voices, so she sounds the same on every platform, Linux included. It downloads once (21 MB) the first time she speaks.

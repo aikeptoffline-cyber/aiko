@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "aiko"
-version = "2.9.0"
+version = "2.10.0"
 dependencies = [
  "base64 0.22.1",
  "bzip2 0.5.2",
