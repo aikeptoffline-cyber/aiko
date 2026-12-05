@@ -1145,6 +1145,10 @@ fn main() {
         return;
     }
     tauri::Builder::default()
+        // only one of her: launching again just shows the one already running
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") { w.show().ok(); w.unminimize().ok(); w.set_focus().ok(); }
+        }))
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             fs::create_dir_all(&dir)?;
