@@ -330,7 +330,29 @@ function trackPlay(isGame) {
   nextNudge = now - playStart + 30 * 60000;
 }
 
-// every 45 s, or every 15 s while you're playing a game so she can cheer and groan along
+// game mode: while a game or heavy graphics program runs, the backend moves her model into regular RAM (CPU)
+// and back when it closes. She glances less often then, to leave the processor to the game.
+let onCpu = false;
+const showGameMode = (on) => {
+  $('gamemode').classList.toggle('on', on);
+  $('gamemode').textContent = `🎮 Game mode: ${on ? 'on' : 'off'}`;
+};
+invoke('game_mode').then(([on, cpu]) => { showGameMode(on); onCpu = cpu; }).catch(() => {});
+$('gamemode').onclick = async () => {
+  const on = !$('gamemode').classList.contains('on');
+  await invoke('set_game_mode', { on }).catch((err) => say(String(err)));
+  showGameMode(on);
+  say(on ? "Game mode on. When a game or a heavy graphics program opens, I'll move out of your graphics card into regular RAM, and come back when it closes."
+    : "Game mode off. I'll stay on your graphics card, even while you play.");
+};
+listen('gpu', (e) => {
+  onCpu = e.payload.cpu;
+  $('status').textContent = onCpu ? `${e.payload.what} is on: I moved to RAM to free your graphics card`
+    : `${e.payload.what} closed: back on the graphics card`;
+  setTimeout(() => { if (!busy) $('status').textContent = ''; }, 15000);
+});
+
+// every 45 s, or every 15 s while you're playing a game so she can cheer and groan along (45 s again in RAM)
 let gaming = false;
 async function glance() {
   const chime = watching && voiceMode !== 'taped';
@@ -463,7 +485,7 @@ $('sharesave').onclick = async () => {
   }
 };
 (function glanceLoop() {
-  setTimeout(async () => { await glance(); glanceLoop(); }, gaming ? 15000 : 45000);
+  setTimeout(async () => { await glance(); glanceLoop(); }, gaming && !onCpu ? 15000 : 45000);
 })();
 
 $('look').onclick =() => send('Take a look at my screen. What am I doing, and can you help with anything?', true);

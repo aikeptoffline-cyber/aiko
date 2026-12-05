@@ -4,16 +4,52 @@ use base64::Engine;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Cursor};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::{fs, path::{Path, PathBuf}, sync::Mutex};
 use tauri::{ipc, AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewWindow};
 use xcap::image::{imageops::FilterType, DynamicImage, ImageFormat, Rgba};
 
 mod brain;
+mod heavy;
 mod schedule;
 mod speech;
 mod tools;
 
 const OLLAMA: &str = "http://localhost:11434";
+
+/// Game mode: true while a game or heavy graphics program runs. Her model then runs on the CPU, in regular RAM,
+/// leaving the graphics card to them.
+static ON_CPU: AtomicBool = AtomicBool::new(false);
+/// Game mode switched on in the ☰ menu (on by default).
+static GAME_MODE: AtomicBool = AtomicBool::new(true);
+/// A glance saw a game that the process check didn't know: counts as one until this time (unix seconds).
+static GLANCE_GAME_UNTIL: AtomicU64 = AtomicU64::new(0);
+/// The process check found a game or heavy program on its last look.
+static PROCESS_HEAVY: AtomicBool = AtomicBool::new(false);
+
+/// A request to Ollama; in game mode it asks for the CPU only (num_gpu 0) and a few threads, so the game keeps
+/// the graphics card and most of the processor.
+pub struct Ollama(pub &'static str);
+impl Ollama {
+    pub fn send_json(self, mut body: Value) -> Result<ureq::Response, ureq::Error> {
+        if ON_CPU.load(Ordering::Relaxed) {
+            if !body["options"].is_object() { body["options"] = json!({}); }
+            body["options"]["num_gpu"] = json!(0);
+            body["options"]["num_thread"] = json!(cpu_threads());
+        }
+        ureq::post(&format!("{OLLAMA}{}", self.0)).send_json(body)
+    }
+}
+
+/// A quarter of the cores, 2 to 6: enough for her, little enough not to cost the game frames.
+fn cpu_threads() -> usize {
+    std::thread::available_parallelism().map(|n| n.get() / 4).unwrap_or(2).clamp(2, 6)
+}
+
+/// Drops a model from memory now (wherever it is), so the next request loads it on the right device.
+fn unload(model: &str) {
+    ureq::post(&format!("{OLLAMA}/api/generate")).send_json(json!({ "model": model, "keep_alive": 0 })).ok();
+}
 
 const PERSONA: &str = "You are {name}, an anime desktop companion living on the user's PC, with a sharp tongue \
 and a dry, acidic sense of humour.
@@ -98,6 +134,10 @@ struct Config {
     trusted_sites: Vec<String>,
     /// forget memories and chat older than this: "never", "day", "week", "month" or "year"
     forget_after: String,
+    /// move her to regular RAM while a game or heavy graphics program runs
+    game_mode: bool,
+    /// more programs that count as heavy, by process name (e.g. "Bambu" for Bambu Studio)
+    heavy_apps: Vec<String>,
 }
 
 const TRUSTED: [&str; 26] = ["wikipedia.org", "britannica.com", "microsoft.com", "apple.com", "support.google.com",
@@ -113,6 +153,7 @@ impl Default for Config {
             location: String::new(), brain_dir: String::new(),
             trusted_sites: TRUSTED.iter().map(|s| s.to_string()).collect(),
             forget_after: "never".into(),
+            game_mode: true, heavy_apps: vec![],
         }
     }
 }
@@ -393,7 +434,7 @@ impl Companion {
             "options": { "num_ctx": 1024, "num_predict": 40 },
             "messages": [{ "role": "user", "content": WHAT.replace("{user}", text) }]
         });
-        let what = ureq::post(&format!("{OLLAMA}/api/chat")).send_json(req).ok()
+        let what = crate::Ollama("/api/chat").send_json(req).ok()
             .and_then(|r| r.into_json::<Value>().ok())
             .and_then(|v| serde_json::from_str::<Value>(v["message"]["content"].as_str()?).ok())
             .and_then(|j| j["what"].as_str().map(|s| s.trim().trim_end_matches('.').to_string()))
@@ -423,7 +464,7 @@ impl Companion {
     }
 
     fn embed(&self, text: &str) -> Result<Vec<f32>, String> {
-        let v: Value = ureq::post(&format!("{OLLAMA}/api/embed"))
+        let v: Value = crate::Ollama("/api/embed")
             .send_json(json!({ "model": self.cfg.embed_model, "input": text, "keep_alive": "2m" }))
             .map_err(err)?
             .into_json()
@@ -458,7 +499,7 @@ impl Companion {
     fn extract(&self, user: &str) -> usize {
         let prompt = EXTRACT.replace("{name}", &self.cfg.name).replace("{user}", user);
         // capped: the 2B model can loop, repeating the same facts for thousands of tokens
-        let content = ureq::post(&format!("{OLLAMA}/api/chat"))
+        let content = crate::Ollama("/api/chat")
             .send_json(json!({
                 "model": self.model(), "stream": false, "format": "json", "keep_alive": "2m",
                 "messages": [{ "role": "user", "content": prompt }],
@@ -493,7 +534,7 @@ impl Companion {
             let (title, facts) = if s.page {
                 if !trusted(&s.key, sites) { continue; }
                 let prompt = LEARN.replace("{url}", &s.key).replace("{page}", &s.text);
-                let content = ureq::post(&format!("{OLLAMA}/api/chat"))
+                let content = crate::Ollama("/api/chat")
                     .send_json(json!({
                         "model": self.model(), "stream": false, "format": "json", "keep_alive": "2m",
                         "messages": [{ "role": "user", "content": prompt }],
@@ -694,7 +735,7 @@ async fn chat(
     let num_ctx = if images.is_empty() { 4096 } else { 8192 };
     let mut reply = String::new();
     for _round in 0..4 {
-        let resp = ureq::post(&format!("{OLLAMA}/api/chat"))
+        let resp = crate::Ollama("/api/chat")
             .send_json(json!({
                 "model": state.model(), "messages": messages, "tools": tools::spec(), "stream": true,
                 // small models can fall into repeating themselves: penalise repeats and cap the length
@@ -792,7 +833,7 @@ async fn react(
             { "role": "user", "content": GLANCE, "images": images }
         ]
     });
-    let v: Value = ureq::post(&format!("{OLLAMA}/api/chat")).send_json(req).map_err(err)?.into_json().map_err(err)?;
+    let v: Value = crate::Ollama("/api/chat").send_json(req).map_err(err)?.into_json().map_err(err)?;
     let j: Value = serde_json::from_str(v["message"]["content"].as_str().unwrap_or("")).unwrap_or_default();
     if journal && state.store.lock().unwrap().incognito.is_none() {
         if let Some(activity) = j["activity"].as_str().map(str::trim).filter(|a| !a.is_empty()) {
@@ -811,6 +852,8 @@ async fn react(
             None => { s.history.push(said); state.save(&s)?; }
         }
     }
+    // a game the process check doesn't know (one it does know ends game mode as soon as it closes)
+    if j["game"] == true && !PROCESS_HEAVY.load(Ordering::Relaxed) { GLANCE_GAME_UNTIL.store(now() + 600, Ordering::Relaxed); }
     Ok(json!({ "reaction": reaction, "game": j["game"] == true, "seen": true }))
 }
 
@@ -960,6 +1003,44 @@ async fn install_voice(app: AppHandle, state: State<'_, Companion>) -> Result<()
     tauri::async_runtime::spawn_blocking(move || speech.install(|p| { app.emit("voice", p).ok(); })).await.map_err(err)?
 }
 
+/// Game mode: (switched on, running in RAM now)
+#[tauri::command]
+fn game_mode() -> (bool, bool) {
+    (GAME_MODE.load(Ordering::Relaxed), ON_CPU.load(Ordering::Relaxed))
+}
+
+#[tauri::command]
+fn set_game_mode(state: State<Companion>, on: bool) -> Result<(), String> {
+    GAME_MODE.store(on, Ordering::Relaxed);
+    set_config(&state.dir, "game_mode", json!(on))
+}
+
+/// Every 10 s: is a game or heavy graphics program running? If that changed, her models are unloaded at once
+/// (freeing the graphics card the moment a game starts) and reload on the right device with the next request.
+fn watch_heavy(app: AppHandle) {
+    let mut last_seen = String::new();
+    loop {
+        let c = app.state::<Companion>();
+        let found = if GAME_MODE.load(Ordering::Relaxed) {
+            let program = heavy::find(&c.cfg.heavy_apps);
+            PROCESS_HEAVY.store(program.is_some(), Ordering::Relaxed);
+            if program.is_some() { GLANCE_GAME_UNTIL.store(0, Ordering::Relaxed); }
+            program.or_else(|| (GLANCE_GAME_UNTIL.load(Ordering::Relaxed) > now()).then(|| "a game".to_string()))
+        } else {
+            None
+        };
+        let cpu = found.is_some();
+        if cpu != ON_CPU.load(Ordering::Relaxed) {
+            ON_CPU.store(cpu, Ordering::Relaxed);
+            unload(&c.model());
+            unload(&c.cfg.embed_model);
+            app.emit("gpu", json!({ "cpu": cpu, "what": found.clone().unwrap_or_else(|| last_seen.clone()) })).ok();
+        }
+        if let Some(f) = found { last_seen = f; }
+        std::thread::sleep(std::time::Duration::from_secs(10));
+    }
+}
+
 /// Reminders and appointments still to come, soonest first.
 #[tauri::command]
 fn schedule_list(state: State<Companion>) -> Vec<schedule::Reminder> {
@@ -995,7 +1076,7 @@ async fn share_script(state: State<'_, Companion>) -> Result<(String, String), S
         "options": { "num_ctx": 4096, "num_predict": 100, "temperature": 0.6, "repeat_penalty": 1.15 },
         "messages": [{ "role": "user", "content": prompt }]
     });
-    let v: Value = ureq::post(&format!("{OLLAMA}/api/chat")).send_json(req).map_err(err)?.into_json().map_err(err)?;
+    let v: Value = crate::Ollama("/api/chat").send_json(req).map_err(err)?.into_json().map_err(err)?;
     let reply = v["message"]["content"].as_str().unwrap_or("").trim().trim_matches('"').to_string();
     let mood = reply.strip_prefix('[').and_then(|r| r.split_once(']')).map(|(m, _)| m.to_lowercase())
         .filter(|m| ["joyful", "laughing", "charming", "teasing", "surprised"].contains(&m.as_str()))
@@ -1115,6 +1196,11 @@ fn main() {
                 std::thread::sleep(std::time::Duration::from_secs(60));
             });
 
+            // game mode: RAM while a game or heavy graphics program runs, the graphics card otherwise
+            GAME_MODE.store(app.state::<Companion>().cfg.game_mode, Ordering::Relaxed);
+            let handle = app.handle().clone();
+            std::thread::spawn(move || watch_heavy(handle));
+
             // reminders: announced when due (and 15 minutes before appointments set well ahead); ones that came
             // due while she was closed are announced at start, as missed
             let handle = app.handle().clone();
@@ -1146,7 +1232,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![chat, react, cursor, remember, list_memories, history, forget, name, save_vrm, load_vrm, brain_info, open_brain, models, set_model, set_incognito, forget_after, set_forget_after, speak, voice_ready, install_voice,
-            schedule_list, schedule_add, schedule_remove, share_script, save_share])
+            schedule_list, schedule_add, schedule_remove, share_script, save_share, game_mode, set_game_mode])
         .run(tauri::generate_context!())
         .expect("failed to start AIKO");
 }

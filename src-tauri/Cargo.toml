@@ -19,6 +19,7 @@ sherpa-onnx = "2.0.3"
 piper-phonemize = "1.6.1" # GPL-3.0: espeak-ng phonemes for Piper voices
 tar = "0.4"
 bzip2 = "0.5"
+sysinfo = { version = "0.36", default-features = false, features = ["system"] } # game mode: which programs are running
 
 [profile.release]
 opt-level = "s"

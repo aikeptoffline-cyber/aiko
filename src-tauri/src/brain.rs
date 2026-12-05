@@ -7,7 +7,6 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::{fs, sync::Mutex, time::UNIX_EPOCH};
 
-const OLLAMA: &str = "http://localhost:11434";
 const CHUNK: usize = 800; // characters per chunk
 const LEARNED: &str = "Learned from the web"; // subfolder for what she keeps from trusted sites
 const MAX_FILE: u64 = 2_000_000; // bigger files are skipped
@@ -183,7 +182,7 @@ fn chunk(text: &str) -> Vec<String> {
 fn embed(model: &str, inputs: &[String]) -> Result<Vec<Vec<f32>>, String> {
     let mut out = vec![];
     for batch in inputs.chunks(16) {
-        let v: Value = ureq::post(&format!("{OLLAMA}/api/embed"))
+        let v: Value = crate::Ollama("/api/embed")
             .send_json(json!({ "model": model, "input": batch, "keep_alive": "2m" }))
             .map_err(|e| e.to_string())?
             .into_json()

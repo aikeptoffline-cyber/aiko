@@ -53,6 +53,7 @@ button:hover { background: #44475a; }
 #sharecheck span { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 #sharecheck[hidden] { display: none; }
 #sharesave:disabled { opacity: .45; }
+#gamemode.on,
 #forget button.on, #incognito.on, #more.on { background: #8ab4f8; color: #1e1f24; }
 /* incognito: her message box says so, and stays dashed while it's on */
 body.incognito #ask { border: 1px dashed #b39ddb; }
