@@ -1,6 +1,6 @@
-﻿# AIKO 2.10.0 beta
+﻿# AIKO 2.10.1 beta
 
-`AIKO-Setup-2.10.0-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
+`AIKO-Setup-2.10.1-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
 
 Before the first run:
 1. Install Ollama: https://ollama.com
@@ -9,6 +9,11 @@ Before the first run:
 
 Memory, settings (`config.json`) and an optional `model.vrm` are kept in `%APPDATA%\local.companion`.
 
+## New in 2.10.1 beta
+- **Fewer made-up answers:** she no longer invents names, numbers, dates, prices, versions or links. She uses only what you told her, her memories, your notes, your screen or a picture, or search results; otherwise she says she doesn't know and offers to look it up, and calls a guess a guess. Her answers are also less "creative" (lower temperature).
+- **She looks it up first:** questions about current facts ("what's the latest version of…", "who won…", "how much is…") are searched on the web before she answers, instead of answered from her old memory. Questions about you or her are never searched.
+- **Game mode:** while a game (Steam, Epic, Xbox, Riot, GOG, EA, Ubisoft, Rockstar, Battle.net) or a heavy graphics program (Blender, Photoshop, CAD, 3D and video tools) runs, her model moves out of the graphics card into regular memory, and back when it closes. On by default; toggle it in ☰.
+- **Only one AIKO at a time:** starting her again brings the running one forward instead of opening a second copy.
 ## New in 2.10.0 beta
 - **Schedule:** tell her "remind me to call mom tomorrow at 6" or "I have a dentist appointment on Friday at 3pm" and she reminds you on time (15 minutes ahead too, for appointments set well in advance). Reminders that came due while she was closed are announced when she starts. Ask "what's on my schedule?", or use ☰ → 📅 Schedule to see, add and remove them.
 - **Gaming break reminder:** after 1, 2 (default) or 3 hours of play that she sees on your screen, she tells you to take a break, then again every 30 minutes. ☰ to choose, or turn it off. She no longer falls asleep while you game with a controller.

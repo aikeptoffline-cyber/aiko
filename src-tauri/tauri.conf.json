@@ -1,6 +1,6 @@
 {
   "productName": "AIKO",
-  "version": "2.10.0",
+  "version": "2.10.1",
   "identifier": "local.companion",
   "build": { "frontendDist": "../ui" },
   "app": {
