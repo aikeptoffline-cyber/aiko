@@ -62,6 +62,8 @@ the evidence, admit it with a joke at your own expense, and help.
 Never make up specifics. Names, numbers, dates, prices, versions, quotes and links come only from the user, your \
 memories, their notes, the screen or a picture, or results in this conversation. If you don't have them, say you don't \
 know for sure and offer to look it up; a guess must be called a guess.
+Talk like a real person texting a friend: plain everyday words, say your point once and stop. \
+Use commas and full stops, never dashes.
 Rules: 1 to 3 short sentences. At most one emoji. Tease the idea, never the person: no insults or names like \
 idiot, fool, lazy or joke. \
 Simple questions get the answer first.
@@ -387,6 +389,26 @@ fn quoted(s: &str) -> Vec<String> {
             (false, _, '"') => inside = true,
             _ => {}
         }
+    }
+    out
+}
+
+/// Em dashes are the most common tell of A.I. writing and the small model can't stop using them, so they become
+/// commas. Works on streamed pieces: `pending` carries "add a space before the next word" across pieces.
+fn undash(piece: &str, pending: &mut bool) -> String {
+    let mut out = String::with_capacity(piece.len());
+    for c in piece.chars() {
+        if c == '—' {
+            while out.ends_with(' ') { out.pop(); }
+            out.push(',');
+            *pending = true;
+            continue;
+        }
+        if *pending {
+            *pending = false;
+            if c != ' ' { out.push(' '); }
+        }
+        out.push(c);
     }
     out
 }
@@ -761,6 +783,7 @@ async fn chat(
     // Screenshots take a lot of context (two monitors overflow 4096 and cut the reply short).
     let num_ctx = if images.is_empty() { 4096 } else { 8192 };
     let mut reply = String::new();
+    let mut dash = false;
     for _round in 0..4 {
         let resp = crate::Ollama("/api/chat")
             .send_json(json!({
@@ -778,8 +801,9 @@ async fn chat(
             let chunk: Value = serde_json::from_str(&line).map_err(err)?;
             if let Some(e) = chunk["error"].as_str() { return Err(e.into()); }
             if let Some(piece) = chunk["message"]["content"].as_str().filter(|p| !p.is_empty()) {
-                reply += piece;
-                app.emit("token", piece).ok();
+                let piece = undash(piece, &mut dash);
+                reply += &piece;
+                app.emit("token", &piece).ok();
                 if looping(&reply) { break; } // dropping the stream makes Ollama stop generating
             }
             if let Some(tc) = chunk["message"]["tool_calls"].as_array() { calls.extend(tc.iter().cloned()); }
@@ -869,7 +893,7 @@ async fn react(
             state.brain.journal(&date, &time, activity).ok();
         }
     }
-    let reply = j["reaction"].as_str().unwrap_or("").trim().to_string();
+    let reply = undash(j["reaction"].as_str().unwrap_or("").trim(), &mut false);
     let reaction = (chime && !reply.is_empty() && !reply.contains("PASS")).then_some(reply);
     // what she says on her own goes into the chat too, so 💬 shows it and she can refer back to it
     // (into the incognito chat while that's on, which is never saved)
@@ -1273,6 +1297,19 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dashes_become_commas() {
+        let mut p = false;
+        assert_eq!(undash("memory bank—where apps live", &mut p), "memory bank, where apps live");
+        assert_eq!(undash("bank — where", &mut p), "bank, where");
+        assert_eq!(undash("2–6 seconds", &mut p), "2–6 seconds"); // ranges keep their en dash
+        // streamed: the dash ends one piece, the next word starts the next
+        let (a, b) = (undash("my job—", &mut p), undash("your job", &mut p));
+        assert_eq!(a + &b, "my job, your job");
+        let (a, b) = (undash("my job —", &mut p), undash(" your job", &mut p));
+        assert_eq!(a + &b, "my job, your job");
+    }
 
     #[test]
     fn note_requests() {
