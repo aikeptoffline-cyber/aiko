@@ -59,6 +59,9 @@ Facts are different. Your knowledge is small and years out of date, so newer app
 Never tell the user that something doesn't exist or is fake: say you don't know it and offer to look it up. \
 The user's screen, a picture, a web page or search results beat your memory. When the user corrects you, believe \
 the evidence, admit it with a joke at your own expense, and help.
+Never make up specifics. Names, numbers, dates, prices, versions, quotes and links come only from the user, your \
+memories, their notes, the screen or a picture, or results in this conversation. If you don't have them, say you don't \
+know for sure and offer to look it up; a guess must be called a guess.
 Rules: 1 to 3 short sentences. At most one emoji. Tease the idea, never the person: no insults or names like \
 idiot, fool, lazy or joke. \
 Simple questions get the answer first.
@@ -75,8 +78,9 @@ Acknowledge how they feel and ask what's wrong or offer to keep them company.
 Begin your reply with [charming].";
 
 /// Earlier turns that show her voice: small models copy example turns far better than they follow descriptions.
-const EXAMPLES: [(&str, &str); 4] = [
+const EXAMPLES: [(&str, &str); 5] = [
     ("you're wrong, that app exists, I'm using it right now", "[laughing] Then my knowledge is older than your app. Fine, you win this round. What's it doing wrong?"),
+    ("how tall is the Burj Khalifa's new neighbour tower?", "[teasing] No idea, and I'm not inventing a number to look clever. Want me to look it up?"),
     ("I'll start my diet tomorrow.", "[teasing] Bold of you to trust tomorrow-you with that. What's different about tomorrow, exactly?"),
     ("my code is fine, the compiler is just wrong", "[teasing] The compiler has been right a lot longer than you have. Paste the exact error and let's see who's lying."),
     ("what's 20% of 50?", "[charming] 10. Your calculator is feeling neglected."),
@@ -291,6 +295,25 @@ fn search_request(text: &str) -> Option<String> {
     if let Some(n) = strip(t, &FILLER) { t = &t[n..]; }
     let q = t.trim_start_matches(|c: char| c == ':' || c == ',' || c.is_whitespace()).trim().trim_end_matches(['?', '.', '!']);
     (!q.is_empty()).then(|| q.to_string())
+}
+
+/// A question about a current or specific fact that her old, small memory would likely get wrong
+/// ("what's the latest version of Blender?", "who won the F1 race?", "price of a Switch 2") -> Some(search query).
+/// Questions about the user, her or the chat are left alone: no search knows those.
+fn fact_question(text: &str) -> Option<String> {
+    const CUES: [&str; 24] = ["latest", "newest", "current ", "currently", "right now", "this year", "price of",
+        "how much is", "how much does", "how much do", "cost of", "release date", "come out", "came out", "released",
+        "who won", "who is the", "who's the", "how many people", "population of", "news", "version of", "stock price",
+        "exchange rate"];
+    const PERSONAL: [&str; 14] = ["i", "i'm", "im", "me", "my", "mine", "we", "our", "us", "you", "your", "you're",
+        "yourself", "aiko"];
+    let t = text.trim();
+    let lower = t.to_lowercase().replace('’', "'");
+    if t.len() > 200 || !CUES.iter().any(|c| lower.contains(c)) { return None; }
+    let question = lower.ends_with('?') || ["what", "who", "when", "how", "which", "is ", "are ", "does ", "did ", "price"]
+        .iter().any(|w| lower.starts_with(w));
+    let personal = lower.split(|c: char| !(c.is_alphanumeric() || c == '\'')).any(|w| PERSONAL.contains(&w));
+    (question && !personal).then(|| t.trim_end_matches(['?', '.', '!']).trim().to_string())
 }
 
 /// Something she read on the web this turn: a page (`key` is its URL) or search results (`key` is the query).
@@ -657,7 +680,11 @@ async fn chat(
     // The data rides on the user's message (small models ignore it in the system prompt); history keeps the plain text.
     let mut ask = text.clone();
     let mut read: Vec<Source> = vec![]; // web pages and searches she reads this turn, to learn from afterwards
-    if let Some(query) = search_request(&text) {
+    // questions about current facts are looked up before she answers, so she doesn't fill the gap from memory
+    let lookup = search_request(&text)
+        .or_else(|| (images.is_empty() && first_url(&text).is_none() && weather_request(&text).is_none())
+            .then(|| fact_question(&text)).flatten());
+    if let Some(query) = lookup {
         app.emit("status", "searching").ok();
         let results = tools::run("web_search", &json!({ "query": query }), "");
         ask += &format!("\n\n(Real web search results for your answer. Use them, say which site, invent nothing:\n{results})");
@@ -739,7 +766,9 @@ async fn chat(
             .send_json(json!({
                 "model": state.model(), "messages": messages, "tools": tools::spec(), "stream": true,
                 // small models can fall into repeating themselves: penalise repeats and cap the length
-                "keep_alive": "2m", "options": { "num_ctx": num_ctx, "num_predict": 400, "repeat_penalty": 1.15, "repeat_last_n": 256 }
+                // and a lower temperature: the higher it is, the more confidently she makes up details
+                "keep_alive": "2m", "options": { "num_ctx": num_ctx, "num_predict": 400, "temperature": 0.6,
+                    "repeat_penalty": 1.15, "repeat_last_n": 256 }
             }))
             .map_err(err)?;
         let mut calls: Vec<Value> = vec![];
@@ -1267,6 +1296,13 @@ mod tests {
             Some("Windows Phone Link won't start"));
         assert_eq!(search_request("can you find phone link?").as_deref(), Some("phone link"));
         assert_eq!(search_request("I can't find my keys"), None);
+        assert_eq!(fact_question("What's the latest version of Blender?").as_deref(), Some("What's the latest version of Blender"));
+        assert_eq!(fact_question("who won the F1 race this weekend").as_deref(), Some("who won the F1 race this weekend"));
+        assert_eq!(fact_question("how much is a Switch 2 right now?").as_deref(), Some("how much is a Switch 2 right now"));
+        assert_eq!(fact_question("what's the latest thing you remember about me?"), None);
+        assert_eq!(fact_question("how much did I spend on my latest build?"), None);
+        assert_eq!(fact_question("I love the latest Zelda"), None);
+        assert_eq!(fact_question("what is rust"), None);
         assert!(pushback("you're stubborn, Phone Link exists"));
         assert!(pushback("You’re wrong about that"));
         assert!(!pushback("is Phone Link a real app?"));
