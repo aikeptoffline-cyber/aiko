@@ -28,8 +28,14 @@ pub fn find(extra: &[String]) -> Option<String> {
     })
 }
 
+/// The program's file name without its extension. Splits on both `/` and `\`, since Linux's `Path` treats a
+/// Windows path (a Wine or Proton game, or the tests) as one long name.
 fn stem(name: &str, exe: Option<&Path>) -> String {
-    exe.and_then(|e| e.file_stem()).map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| name.to_string())
+    let file = exe.map(|e| e.to_string_lossy().rsplit(['/', '\\']).next().unwrap_or_default().to_string());
+    match file.filter(|f| !f.is_empty()) {
+        Some(f) => Path::new(&f).file_stem().map_or(f.clone(), |s| s.to_string_lossy().into_owned()),
+        None => name.to_string(),
+    }
 }
 
 /// Whether one process is a game or heavy program; its display name if so.
