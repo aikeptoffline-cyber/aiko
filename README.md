@@ -12,12 +12,12 @@
 ## Install
 
 Every installer asks which brain size you want and downloads only that one (plus the small `nomic-embed-text` model her memory uses):
-- **2B** (`qwen3-vl:2b-instruct`, 1.9 GB): runs on any computer, even without a graphics card.
-- **4B** (Google Gemma 4 E4B, `gemma4:e4b`, 6.6 GB): sharper, uses her tools more reliably, reads pictures better and understands more languages. Best with 6 GB+ of GPU memory or an Apple Silicon Mac with 16 GB; with less, part of it runs on the processor.
+- **4B, the default** (Google Gemma 4 E4B, `gemma4:e4b`, 6.6 GB): sharper, uses her tools more reliably, reads pictures better and understands more languages. Best with 6 GB+ of GPU memory or an Apple Silicon Mac with 16 GB; with less, part of it runs on the processor.
+- **2B** (Qwen3-VL, `qwen3-vl:2b-instruct`, 1.9 GB): lighter and faster, runs on any computer, even without a graphics card.
 
 You can switch later with the **2B / 4B** button; the other model downloads the first time you switch.
 
-**Windows 10/11:** **[download AIKO-Setup-2.10.2-beta.exe](https://github.com/aikeptoffline-cyber/aiko/releases/download/v2.10.2/AIKO-Setup-2.10.2-beta.exe)** (all versions are on [Releases](../../releases)) and run it. It installs WebView2 and Ollama if they're missing. The beta isn't code-signed: choose "More info" and "Run anyway".
+**Windows 10/11:** **[download AIKO-Setup-2.10.3-beta.exe](https://github.com/aikeptoffline-cyber/aiko/releases/download/v2.10.3/AIKO-Setup-2.10.3-beta.exe)** (all versions are on [Releases](../../releases)) and run it. It installs WebView2 and Ollama if they're missing. The beta isn't code-signed: choose "More info" and "Run anyway".
 
 **macOS 11+ and Linux (x86_64):**
 ```bash

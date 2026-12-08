@@ -3,7 +3,7 @@
 ; downloads whatever is missing, asks about shortcuts and her model size, then downloads the models.
 
 #define AppName "AIKO"
-#define AppVersion "2.10.2-beta"
+#define AppVersion "2.10.3-beta"
 #define AppExe "aiko.exe"
 #ifndef BuildExe
   ; local builds use a short target folder (Windows path limit); CI passes /DBuildExe=...
@@ -114,8 +114,8 @@ begin
   ModelChoice := CreateInputOptionPage(ShortcutChoice.ID, 'Her AI brain', 'Which model size should she use?',
     'You can switch later with the 2B / 4B button in her top bar.', True, False);
   ModelChoice.Add('2B: works on any PC, including ones without a graphics card (1.9 GB download)');
-  ModelChoice.Add('4B: smarter, best with a graphics card with 6 GB or more (6.6 GB download)');
-  ModelChoice.Values[0] := True;
+  ModelChoice.Add('4B (recommended): smarter, best with a graphics card with 6 GB or more (6.6 GB download)');
+  ModelChoice.Values[1] := True;
 
   DownloadPage := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), nil);
 end;

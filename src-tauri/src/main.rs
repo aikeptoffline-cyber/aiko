@@ -166,7 +166,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             // the instruct variant: plain qwen3-vl:2b "thinks" first and often runs out of room before answering
-            name: "Aiko".into(), chat_model: "qwen3-vl:2b-instruct".into(), embed_model: "nomic-embed-text".into(),
+            name: "Aiko".into(), chat_model: "gemma4:e4b".into(), embed_model: "nomic-embed-text".into(),
             location: String::new(), brain_dir: String::new(),
             trusted_sites: TRUSTED.iter().map(|s| s.to_string()).collect(),
             forget_after: "never".into(),
@@ -263,9 +263,9 @@ CHAT:
 
 /// Models the UI can switch between: (button label, Ollama name, download size)
 const MODELS: [(&str, &str, &str); 2] = [
-    ("2B", "qwen3-vl:2b-instruct", "1.9 GB"),
-    // Gemma 4 E4B (4B effective): in tests it used her tools, read pictures and other languages better than Qwen3-VL 4B
+    // Gemma 4 E4B (4B effective), the default: in tests it used her tools, read pictures and other languages better than Qwen3-VL
     ("4B", "gemma4:e4b", "6.6 GB"),
+    ("2B", "qwen3-vl:2b-instruct", "1.9 GB"),
 ];
 
 /// "note this down: X", "please write that down", "take a note: X"... -> Some(X), where an empty X means

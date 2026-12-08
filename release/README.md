@@ -1,6 +1,6 @@
-﻿# AIKO 2.10.2 beta
+﻿# AIKO 2.10.3 beta
 
-`AIKO-Setup-2.10.2-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
+`AIKO-Setup-2.10.3-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
 
 Before the first run:
 1. Install Ollama: https://ollama.com
@@ -9,6 +9,10 @@ Before the first run:
 
 Memory, settings (`config.json`) and an optional `model.vrm` are kept in `%APPDATA%\local.companion`.
 
+## New in 2.10.3 beta
+- **New default brain, Gemma 4 E4B** (Google, 6.6 GB): in tests it used her tools more reliably, read pictures better and understood more languages. Qwen3-VL 2B (1.9 GB) is still there for lighter PCs: pick it in the installer or switch with the **4B / 2B** button.
+- **Accessories:** ☰ → 👗 Accessories dresses her, one item per spot (a new one replaces the old). Items move with her head and body. Add your own PNGs in her data folder's `accessories/`.
+- **Newer models answer straight away:** models that "think" before answering now skip that step, so they don't slow her down.
 ## New in 2.10.2 beta
 - **Plainer writing:** she talks more like a person, and the long dashes the small model kept writing become commas.
 - **Game mode on Linux:** games running through Wine or Proton are now recognised by name.
