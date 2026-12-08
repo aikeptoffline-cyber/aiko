@@ -32,10 +32,10 @@ say "AIKO runs her AI on this computer with Ollama. Nothing you say to her leave
 if [ -z "$MODEL" ]; then
   say "Which brain size?"
   printf '    1) 2B: works on any computer, even without a graphics card (1.9 GB download)\n'
-  printf '    2) 4B: smarter; best with 6 GB+ of GPU memory or an Apple Silicon Mac with 16 GB (3.3 GB download)\n'
+  printf '    2) 4B: smarter; best with 6 GB+ of GPU memory or an Apple Silicon Mac with 16 GB (6.6 GB download)\n'
   case "$(ask 'Choose 1 or 2 [1]:' 1)" in 2|4b|4B) MODEL=4b ;; *) MODEL=2b ;; esac
 fi
-case "$MODEL" in 4b|4B) CHAT_MODEL="qwen3-vl:4b-instruct" ;; *) CHAT_MODEL="qwen3-vl:2b-instruct" ;; esac
+case "$MODEL" in 4b|4B) CHAT_MODEL="gemma4:e4b" ;; *) CHAT_MODEL="qwen3-vl:2b-instruct" ;; esac
 
 # 2. Ollama
 up() { curl -fsS -m 2 http://localhost:11434/api/tags >/dev/null 2>&1; }

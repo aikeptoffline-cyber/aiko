@@ -174,7 +174,7 @@ $('ask').addEventListener('submit', async (e) => {
 async function showModel() {
   const [current, list] = await invoke('models');
   const now = list.find((m) => m[1] === current);
-  $('model').textContent = now?.[0] ?? '?';
+  $('model').textContent = now?.[0] ?? current.replace(/:.*/, ''); // e.g. an older model set in config.json
   const next = list[(list.indexOf(now) + 1) % list.length];
   $('model').title = `Brain size: ${now?.[0] ?? current}. Click to switch to ${next[0]}${next[3] ? '' : ` (downloads ${next[2]} once)`}`;
   return { list, now, next };

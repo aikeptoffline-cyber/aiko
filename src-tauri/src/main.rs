@@ -264,7 +264,8 @@ CHAT:
 /// Models the UI can switch between: (button label, Ollama name, download size)
 const MODELS: [(&str, &str, &str); 2] = [
     ("2B", "qwen3-vl:2b-instruct", "1.9 GB"),
-    ("4B", "qwen3-vl:4b-instruct", "3.3 GB"),
+    // Gemma 4 E4B (4B effective): in tests it used her tools, read pictures and other languages better than Qwen3-VL 4B
+    ("4B", "gemma4:e4b", "6.6 GB"),
 ];
 
 /// "note this down: X", "please write that down", "take a note: X"... -> Some(X), where an empty X means

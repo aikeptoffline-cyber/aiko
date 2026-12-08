@@ -59,7 +59,7 @@ Memory, settings (`config.json`) and an optional `model.vrm` are kept in `%APPDA
 - **App icon** made from her art.
 
 ## New in v2.6
-- **Brain size switch:** the **2B / 4B** button switches her AI model and remembers the choice. 4B (3.3 GB of GPU memory) follows her personality better and gives cleaner memories. 2B (1.9 GB) is lighter and faster. The first switch downloads the model, with progress shown in her status line.
+- **Brain size switch:** the **2B / 4B** button switches her AI model and remembers the choice. 4B (Gemma 4 E4B, 6.6 GB) follows her personality better and gives cleaner memories. 2B (1.9 GB) is lighter and faster. The first switch downloads the model, with progress shown in her status line.
 - **Real weather and searches:** weather questions, and messages starting with "search for" or "look up", are now run by the app and she answers from the real data. Before, she sometimes made up the weather.
 - **More reliable memory:** the step that pulls out facts can no longer run away, and she keeps any facts that finished.
 

@@ -84,7 +84,7 @@ function WantDesktop: Boolean; begin Result := ShortcutChoice.Values[0]; end;
 
 function ModelName(Param: String): String;
 begin
-  if ModelChoice.Values[1] then Result := 'qwen3-vl:4b-instruct' else Result := 'qwen3-vl:2b-instruct';
+  if ModelChoice.Values[1] then Result := 'gemma4:e4b' else Result := 'qwen3-vl:2b-instruct';
 end;
 
 function Status(Ok: Boolean): String;
@@ -114,7 +114,7 @@ begin
   ModelChoice := CreateInputOptionPage(ShortcutChoice.ID, 'Her AI brain', 'Which model size should she use?',
     'You can switch later with the 2B / 4B button in her top bar.', True, False);
   ModelChoice.Add('2B: works on any PC, including ones without a graphics card (1.9 GB download)');
-  ModelChoice.Add('4B: smarter, best with a graphics card with 6 GB or more (3.3 GB download)');
+  ModelChoice.Add('4B: smarter, best with a graphics card with 6 GB or more (6.6 GB download)');
   ModelChoice.Values[0] := True;
 
   DownloadPage := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), nil);

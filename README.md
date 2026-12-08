@@ -13,7 +13,7 @@
 
 Every installer asks which brain size you want and downloads only that one (plus the small `nomic-embed-text` model her memory uses):
 - **2B** (`qwen3-vl:2b-instruct`, 1.9 GB): runs on any computer, even without a graphics card.
-- **4B** (`qwen3-vl:4b-instruct`, 3.3 GB): sharper and follows her personality better. Best with 6 GB+ of GPU memory or an Apple Silicon Mac with 16 GB.
+- **4B** (Google Gemma 4 E4B, `gemma4:e4b`, 6.6 GB): sharper, uses her tools more reliably, reads pictures better and understands more languages. Best with 6 GB+ of GPU memory or an Apple Silicon Mac with 16 GB; with less, part of it runs on the processor.
 
 You can switch later with the **2B / 4B** button; the other model downloads the first time you switch.
 
@@ -61,10 +61,10 @@ Yes. AIKO is free and open source under the GPL-3.0. There is no account, subscr
 Yes. Once AIKO and her model are installed, chatting, memory, notes, screen vision and her voice all run on your computer without internet. Only three things go online, and only when a question needs them: web searches (DuckDuckGo), web pages you ask her about, and the weather (Open-Meteo).
 
 ### What computer do I need to run AIKO?
-The 2B brain (1.9 GB) runs on any Windows 10/11, macOS 11+ or x86_64 Linux computer, even without a graphics card. The 4B brain (3.3 GB) is smarter. It works best with 6 GB or more of GPU memory, or on an Apple Silicon Mac with 16 GB. Her voice is another 21 MB.
+The 2B brain (1.9 GB) runs on any Windows 10/11, macOS 11+ or x86_64 Linux computer, even without a graphics card. The 4B brain (6.6 GB) is smarter. It works best with 6 GB or more of GPU memory, or on an Apple Silicon Mac with 16 GB. Her voice is another 21 MB.
 
 ### Which AI model does AIKO use?
-AIKO uses Qwen3-VL, a vision-language model, through Ollama: `qwen3-vl:2b-instruct` or `qwen3-vl:4b-instruct`. Her memory uses `nomic-embed-text`. You can point `chat_model` in `config.json` at another Ollama model. For screen vision and pictures, choose a model that can see images.
+AIKO uses models that can see images, through Ollama: Qwen3-VL 2B (`qwen3-vl:2b-instruct`) or Gemma 4 E4B (`gemma4:e4b`). Her memory uses `nomic-embed-text`. You can point `chat_model` in `config.json` at another Ollama model. For screen vision and pictures, choose a model that can see images.
 
 ### Will AIKO slow down my games?
 Game mode is on by default. While a game or a heavy graphics program runs, she moves her model out of your graphics card into regular RAM. When it closes, she moves it back. Game mode recognises Steam, Epic, Xbox, Riot, GOG, EA, Ubisoft, Rockstar and Battle.net games, Wine and Proton games on Linux, and programs like Blender or Photoshop. Her model also unloads after 2 idle minutes.
