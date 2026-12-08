@@ -1,8 +1,13 @@
-﻿# AIKO
+﻿# AIKO: a free, offline anime AI desktop companion
 
-**A**.**I**. **K**ept **O**ffline: an anime desktop companion whose AI runs entirely on your computer.
+![AIKO, an anime AI desktop companion with long purple hair and a headset](art/readme/aiko-banner.jpg)
 
-She sits on your taskbar in a transparent, always-on-top window, chats with a small local AI through [Ollama](https://ollama.com), remembers you, reads your notes, can look at your screen, and talks with an offline voice. Nothing you say to her leaves your computer. Windows, macOS and Linux.
+**AIKO** (**A**.**I**. **K**ept **O**ffline) is a free, open-source anime desktop companion whose AI runs entirely on your own computer. She sits on your taskbar in a transparent, always-on-top window. She chats with you through a local AI model ([Ollama](https://ollama.com)), remembers you, reads your notes and can look at your screen. She also talks with an offline voice. Nothing you say to her leaves your computer. She runs on Windows, macOS and Linux.
+
+- **Private:** the AI model, your memories and your chats stay on your PC. No account, no subscription, no cloud.
+- **Free and open source:** GPL-3.0, written in Rust with Tauri 2.
+- **Light:** the small brain is 1.9 GB and runs without a graphics card. She moves out of your GPU while you game.
+- **Alive:** she breathes, blinks, follows your cursor and switches between a dozen poses. She has a dry, teasing sense of humour.
 
 ## Install
 
@@ -34,6 +39,41 @@ It installs Ollama if needed, downloads your chosen model, and installs the newe
 - **Share a clip:** ☰ → 🎬 writes a short narration of what she's been up to (no names or private details), you edit it, and she records a vertical video of herself saying it in her voice, plus a picture. Nothing is posted: you watch it, tick that nothing private is in it, and it's saved to `Videos/AIKO` for you to post.
 - **Incognito:** ☰ → 🕶 Incognito: nothing from that chat is kept (no history, memories, web notes or journal). She wears sunglasses while it's on.
 - **Feels alive:** she breathes, blinks, sways her arms, follows your cursor, switches between a dozen poses, and wears accessories (tape, sunglasses).
+
+## AIKO compared with cloud AI companion apps
+| | AIKO | Cloud companion apps (Character.AI, Replika and similar) |
+|---|---|---|
+| Where the AI runs | On your computer, through Ollama | On the company's servers |
+| Your chats and memories | Stay on your computer | Sent to and stored by the company |
+| Account | None | Required |
+| Price | Free | Free tier, plus paid subscriptions |
+| Works without internet | Yes, once installed (except web search and weather) | No |
+| Lives on your desktop | Yes: a transparent window over your other apps | In a browser tab or phone app |
+| Sees your screen | Yes, when you ask or switch it on | No |
+| Source code | Open (GPL-3.0) | Closed |
+
+## FAQ
+
+### Is AIKO free?
+Yes. AIKO is free and open source under the GPL-3.0. There is no account, subscription or paid tier.
+
+### Does AIKO work offline?
+Yes. Once AIKO and her model are installed, chatting, memory, notes, screen vision and her voice all run on your computer without internet. Only three things go online, and only when a question needs them: web searches (DuckDuckGo), web pages you ask her about, and the weather (Open-Meteo).
+
+### What computer do I need to run AIKO?
+The 2B brain (1.9 GB) runs on any Windows 10/11, macOS 11+ or x86_64 Linux computer, even without a graphics card. The 4B brain (3.3 GB) is smarter. It works best with 6 GB or more of GPU memory, or on an Apple Silicon Mac with 16 GB. Her voice is another 21 MB.
+
+### Which AI model does AIKO use?
+AIKO uses Qwen3-VL, a vision-language model, through Ollama: `qwen3-vl:2b-instruct` or `qwen3-vl:4b-instruct`. Her memory uses `nomic-embed-text`. You can point `chat_model` in `config.json` at another Ollama model. For screen vision and pictures, choose a model that can see images.
+
+### Will AIKO slow down my games?
+Game mode is on by default. While a game or a heavy graphics program runs, she moves her model out of your graphics card into regular RAM. When it closes, she moves it back. Game mode recognises Steam, Epic, Xbox, Riot, GOG, EA, Ubisoft, Rockstar and Battle.net games, Wine and Proton games on Linux, and programs like Blender or Photoshop. Her model also unloads after 2 idle minutes.
+
+### Can I rename her or change how she looks?
+Yes. Set `name` in `config.json` to rename her. To give her a 3D look, drop a `.vrm` model file on her window. Her 2D poses are in `art/` with the scripts that make them.
+
+### Why does Windows or macOS warn about the installer?
+The beta isn't code-signed yet. On Windows, choose "More info" and then "Run anyway". On macOS, the install script clears the quarantine flag. If you install the `.dmg` by hand, right-click AIKO and choose Open the first time. You can read every line of the source here and build it yourself.
 
 ## Where things live
 | | Windows | macOS | Linux |
