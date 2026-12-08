@@ -2,9 +2,9 @@
 
 ![AIKO, an anime AI desktop companion with long purple hair and a headset](art/readme/aiko-banner.jpg)
 
-**AIKO** (**A**.**I**. **K**ept **O**ffline) is a free, open-source anime desktop companion whose AI runs entirely on your own computer. She sits on your taskbar in a transparent, always-on-top window. She chats with you through a local AI model ([Ollama](https://ollama.com)), remembers you, reads your notes and can look at your screen. She also talks with an offline voice. Nothing you say to her leaves your computer. She runs on Windows, macOS and Linux.
+**AIKO** (**A**.**I**. **K**ept **O**ffline) is a free, open-source anime desktop companion whose AI runs entirely on your own computer. She sits on your taskbar in a transparent, always-on-top window. She chats with you through a local AI model ([Ollama](https://ollama.com)), remembers you, reads your notes and can look at your screen. She also talks with an offline voice. Her AI engine runs 100% offline. She connects to the internet only for tasks that need it: web searches, pages you ask her about, and the weather. She runs on Windows, macOS and Linux.
 
-- **Private:** the AI model, your memories and your chats stay on your PC. No account, no subscription, no cloud.
+- **Private:** the AI model, your memories and your chats stay on your PC. No account, no subscription, no cloud AI.
 - **Free and open source:** GPL-3.0, written in Rust with Tauri 2.
 - **Light:** the small brain is 1.9 GB and runs without a graphics card. She moves out of your GPU while you game.
 - **Alive:** she breathes, blinks, follows your cursor and switches between a dozen poses. She has a dry, teasing sense of humour.
