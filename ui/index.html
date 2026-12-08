@@ -37,6 +37,7 @@
       <button data-v="never">Never</button><button data-v="day">Day</button><button data-v="week">Week</button><button data-v="month">Month</button><button data-v="year">Year</button>
     </div>
     <button id="sched" title="Reminders and appointments. Or just tell her: remind me to call mom tomorrow at 6">📅 Schedule</button>
+    <button id="wardrobe" title="Put accessories on her. One per spot: a new one replaces the old. Add your own to the accessories folder in her data">👗 Accessories</button>
     <button id="share" title="Make a short clip of her telling what she's been up to, to check and post">🎬 Share a clip</button>
     <button id="gamemode" title="While a game or a heavy graphics program (Blender, Photoshop, CAD…) runs, she moves out of your graphics card into regular RAM, and back when it closes">🎮 Game mode: on</button>
     <div class="label">Gaming break reminder after</div>
@@ -57,6 +58,12 @@
       <button>Add</button>
     </form>
     <button id="schedclose">Close</button>
+  </div>
+  <!-- accessories: what she can wear, one item per spot -->
+  <div id="closet" class="panel" hidden>
+    <div class="title">Accessories</div>
+    <ul></ul>
+    <button id="closetclose">Close</button>
   </div>
   <!-- share: she writes and narrates a clip; you check it before it's saved for posting -->
   <div id="sharebox" class="panel" hidden>

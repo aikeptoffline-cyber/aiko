@@ -396,6 +396,36 @@ async function showSchedule() {
 }
 listen('schedule', () => { if (!$('schedule').hidden) showSchedule(); });
 $('sched').onclick = () => { openMenu(false); showSchedule(); };
+
+// ---------------------------------------------------------------- accessories: one item per spot, kept between runs
+const OUTFIT = 'outfit';
+const savedOutfit = () => { try { return JSON.parse(localStorage.getItem(OUTFIT)) ?? []; } catch { return []; } };
+const saveOutfit = () => {
+  try { localStorage.setItem(OUTFIT, JSON.stringify(avatar.wardrobe().filter((a) => a.on).map((a) => a.name))); } catch {}
+};
+async function loadOutfit() {
+  if (!avatar.add) return; // the 3D model has no accessories
+  avatar.add(await invoke('accessories').catch(() => []));
+  for (const name of savedOutfit()) avatar.choose(name, true);
+}
+function showCloset() {
+  const list = $('closet').querySelector('ul');
+  const items = avatar.wardrobe?.() ?? [];
+  list.replaceChildren(...(items.length ? items.map((a) => {
+    const li = document.createElement('li');
+    const span = Object.assign(document.createElement('span'), { textContent: a.label });
+    span.append(Object.assign(document.createElement('b'), { textContent: a.slot }));
+    const btn = Object.assign(document.createElement('button'), { textContent: a.on ? 'Take off' : 'Put on' });
+    btn.classList.toggle('on', a.on);
+    btn.onclick = () => { avatar.choose(a.name, !a.on); saveOutfit(); showCloset(); };
+    li.append(span, btn);
+    return li;
+  }) : [Object.assign(document.createElement('li'), { textContent: 'The 3D model has no accessories.' })]));
+  $('closet').hidden = false;
+}
+$('wardrobe').onclick = () => { openMenu(false); showCloset(); };
+$('closetclose').onclick = () => { $('closet').hidden = true; };
+loadOutfit();
 $('schedclose').onclick = () => { $('schedule').hidden = true; };
 $('schedadd').onsubmit = async (e) => {
   e.preventDefault();

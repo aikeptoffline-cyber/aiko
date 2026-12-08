@@ -991,6 +991,29 @@ fn load_vrm(state: State<Companion>) -> Result<ipc::Response, String> {
     fs::read(state.dir.join("model.vrm")).map(ipc::Response::new).map_err(err)
 }
 
+/// Your own accessories: `accessories/<name>.png` in her data folder, full-canvas cutouts like ui/sprites/acc-*.png.
+/// `accessories/accessories.json` can give each one a label, a slot (one item per slot) and a layer
+/// (head, upper or lower); without it an item gets its own slot and rides on the head.
+#[tauri::command]
+fn accessories(state: State<Companion>) -> Vec<Value> {
+    let dir = state.dir.join("accessories");
+    let meta: Value = fs::read_to_string(dir.join("accessories.json")).ok()
+        .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_else(|| json!({}));
+    let mut out: Vec<Value> = fs::read_dir(&dir).into_iter().flatten().flatten()
+        .filter_map(|e| {
+            let path = e.path();
+            if path.extension()? != "png" { return None; }
+            let name = path.file_stem()?.to_str()?.to_string();
+            let png = base64::engine::general_purpose::STANDARD.encode(fs::read(&path).ok()?);
+            let m = &meta[&name];
+            Some(json!({ "name": name, "label": m["label"].as_str().unwrap_or(&name), "slot": m["slot"].as_str().unwrap_or(&name),
+                "layer": m["layer"].as_str().unwrap_or("head"), "src": format!("data:image/png;base64,{png}") }))
+        })
+        .collect();
+    out.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    out
+}
+
 fn installed_models() -> Vec<String> {
     ureq::get(&format!("{OLLAMA}/api/tags")).call().ok()
         .and_then(|r| r.into_json::<Value>().ok())
@@ -1288,7 +1311,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![chat, react, cursor, remember, list_memories, history, forget, name, save_vrm, load_vrm, brain_info, open_brain, models, set_model, set_incognito, forget_after, set_forget_after, speak, voice_ready, install_voice,
+        .invoke_handler(tauri::generate_handler![chat, react, cursor, remember, list_memories, history, forget, name, save_vrm, load_vrm, accessories, brain_info, open_brain, models, set_model, set_incognito, forget_after, set_forget_after, speak, voice_ready, install_voice,
             schedule_list, schedule_add, schedule_remove, share_script, save_share, game_mode, set_game_mode])
         .run(tauri::generate_context!())
         .expect("failed to start AIKO");

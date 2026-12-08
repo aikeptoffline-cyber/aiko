@@ -94,6 +94,12 @@ The beta isn't code-signed yet. On Windows, choose "More info" and then "Run any
 ## Art
 Her poses live in `art/gen`, generated as edits of one master image so they share a canvas. `art/key.ps1` keys them off the green background into `ui/sprites`; `art/arms.ps1` cuts her arms into separate swinging layers; `art/accessories.ps1` cuts accessories (`art/accessories/<name>.png`, the master pose wearing the item) into overlays. To add a pose, generate it in Gemini as an edit of `art/gen/master.png` on the same #00FF00 background and run the scripts. Drop a `.vrm` file on her window to switch her to 3D.
 
+**Accessories.** ☰ → 👗 Accessories puts items on her. Each item fills one spot (eyes, mouth, neck, head, waist…): a new item replaces the one already in that spot. Items move with the part of her they're worn on. Head items sway and turn with her head, chest and neck items breathe with her, and waist items stay still. To add your own, put a 687×1024 transparent PNG of the item, drawn on the master pose's canvas, in the `accessories` folder in her data (see "Where things live"). You can describe it in `accessories/accessories.json`:
+```json
+{ "choker": { "label": "Choker", "slot": "neck", "layer": "upper" } }
+```
+`layer` is `head`, `upper` (chest and neck) or `lower` (waist and legs).
+
 ## Light by design
 - The AI model unloads from memory after 2 idle minutes; automatic glances skip the model when the screen hasn't changed.
 - Screenshots are cut down to 1024 px; her past replies go back to the model cut short.
