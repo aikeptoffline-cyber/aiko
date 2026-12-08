@@ -97,10 +97,13 @@ else
     APP="$HOME/.local/bin/aiko.AppImage"
   fi
   DATA="${XDG_DATA_HOME:-$HOME/.local/share}/local.companion"
-  case "$(ask 'Add a desktop shortcut? [y/N]:' n)" in
-    y|Y|yes) desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"; mkdir -p "$desk"
-             for f in /usr/share/applications/AIKO.desktop /usr/share/applications/aiko.desktop "$HOME/.local/share/applications/aiko.desktop"; do
-               [ -f "$f" ] && { cp "$f" "$desk/aiko.desktop"; chmod +x "$desk/aiko.desktop"; break; }; done ;;
+  case "$(ask 'Add a desktop shortcut? [Y/n]:' y)" in
+    n|N|no) ;;
+    *) desk="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"; mkdir -p "$desk"
+       for f in /usr/share/applications/AIKO.desktop /usr/share/applications/aiko.desktop "$HOME/.local/share/applications/aiko.desktop"; do
+         [ -f "$f" ] && { cp "$f" "$desk/aiko.desktop"; chmod +x "$desk/aiko.desktop"
+           # trusted, so Mint/GNOME desktops start her on a double-click instead of asking first
+           gio set "$desk/aiko.desktop" metadata::trusted true 2>/dev/null || true; break; }; done ;;
   esac
 fi
 rm -rf "$tmp"
