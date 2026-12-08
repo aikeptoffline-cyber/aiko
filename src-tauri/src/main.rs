@@ -37,7 +37,18 @@ impl Ollama {
             body["options"]["num_gpu"] = json!(0);
             body["options"]["num_thread"] = json!(cpu_threads());
         }
-        ureq::post(&format!("{OLLAMA}{}", self.0)).send_json(body)
+        let url = format!("{OLLAMA}{}", self.0);
+        if self.0 == "/api/embed" { return ureq::post(&url).send_json(body); }
+        // models that think before answering (Gemma 4, Qwen3.5) answer straight away: she replies in 1-3
+        // sentences, and thinking first only makes her slow. A model that can't think may refuse the setting.
+        body["think"] = json!(false);
+        match ureq::post(&url).send_json(body.clone()) {
+            Err(ureq::Error::Status(400, _)) => {
+                body.as_object_mut().map(|o| o.remove("think"));
+                ureq::post(&url).send_json(body)
+            }
+            r => r,
+        }
     }
 }
 
