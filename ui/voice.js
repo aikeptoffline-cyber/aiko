@@ -1,5 +1,5 @@
-// Her voice: an offline neural voice (Piper "Kristin") run by the app itself, the same on Windows, macOS and
-// Linux. The voice is downloaded once (about 21 MB); after that nothing leaves the PC. Replies are spoken
+// Her voice: an offline neural voice (Kokoro, voice "Bella") run by the app itself, the same on Windows, macOS and
+// Linux. The voice is downloaded once (304 MB); after that nothing leaves the PC. Replies are spoken
 // sentence by sentence while they stream in: each sentence is synthesized as soon as it's written and they
 // play in order, so she starts talking before the reply is finished.
 const { invoke } = window.__TAURI__.core;
@@ -42,7 +42,7 @@ function speak(text) {
   });
 }
 
-export const name = () => (ready ? 'Kristin' : null);
+export const name = () => (ready ? 'Bella' : null);
 export const speaking = () => pending > 0;
 
 /// Downloads her voice the first time it's needed; onProgress gets 0-100.

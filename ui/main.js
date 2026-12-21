@@ -213,7 +213,7 @@ const showVoice = () => {
   voice.setEnabled(voiceMode === 'on');
   avatar.wear?.('tape', voiceMode === 'taped');
 };
-// her voice is downloaded the first time it's switched on (about 21 MB, once)
+// her voice is downloaded the first time it's switched on (304 MB, once)
 async function getVoice() {
   if (voiceMode !== 'on' || voice.name()) return;
   try {

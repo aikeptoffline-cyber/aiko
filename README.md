@@ -32,7 +32,7 @@ It installs Ollama if needed, downloads your chosen model, and installs the newe
 - **Learns from the web:** "search for…", "research…", or a pasted link runs a real search or reads the page. What she reads on trusted sites (official vendors, Wikipedia, `.gov`/`.edu`, major news; edit `trusted_sites` in `config.json`) is kept as notes in `AIKO Brain/Learned from the web`, with the source and date.
 - **Sees your screen:** 👁 looks at all your monitors now; ◎ lets her glance every 45 s (15 s while you game) and react; 📓 is an opt-in screen journal.
 - **Pictures:** paste one with Ctrl+V (Cmd+V) or drag it onto her.
-- **Voice:** an offline neural voice (Piper "Kristin", public domain), the same on every platform. She starts quiet (text only); the voice button cycles 🔇 quiet → 🤐 taped (no voice, no comments of her own) → 🔊 speaks. She downloads her voice once (21 MB) the first time she speaks.
+- **Voice:** an offline neural voice (Kokoro, voice "Bella"), the same on every platform. She starts quiet (text only); the voice button cycles 🔇 quiet → 🤐 taped (no voice, no comments of her own) → 🔊 speaks. She downloads her voice once (304 MB) the first time she speaks.
 - **Schedule:** "remind me to call mom tomorrow at 6", "I have a dentist appointment on Friday at 3pm", "what's on my schedule?". She reminds you on time, 15 minutes ahead for appointments set well in advance, and tells you what you missed while she was closed. ☰ → 📅 Schedule lists, adds and removes them.
 - **Gaming breaks:** when she sees you've been playing for 1, 2 (default) or 3 hours (☰ to choose, or Off), she tells you to take a break, then again every 30 minutes.
 - **Game mode (on by default):** while a game (Steam, Epic, Xbox, Riot, GOG, EA, Ubisoft, Rockstar, Battle.net) or a heavy graphics program (Blender, Photoshop, AutoCAD, SolidWorks, Fusion 360, Revit, Maya, DaVinci Resolve, Unreal, Unity…) runs, she moves out of your graphics card into regular RAM, and back when it closes. Toggle it in ☰. Add your own programs with `"heavy_apps": ["myapp"]` in config.json.
@@ -61,7 +61,7 @@ Yes. AIKO is free and open source under the GPL-3.0. There is no account, subscr
 Yes. Once AIKO and her model are installed, chatting, memory, notes, screen vision and her voice all run on your computer without internet. Only three things go online, and only when a question needs them: web searches (DuckDuckGo), web pages you ask her about, and the weather (Open-Meteo).
 
 ### What computer do I need to run AIKO?
-The 2B brain (1.9 GB) runs on any Windows 10/11, macOS 11+ or x86_64 Linux computer, even without a graphics card. The 4B brain (6.6 GB) is smarter. It works best with 6 GB or more of GPU memory, or on an Apple Silicon Mac with 16 GB. Her voice is another 21 MB.
+The 2B brain (1.9 GB) runs on any Windows 10/11, macOS 11+ or x86_64 Linux computer, even without a graphics card. The 4B brain (6.6 GB) is smarter. It works best with 6 GB or more of GPU memory, or on an Apple Silicon Mac with 16 GB. Her voice is another 304 MB download.
 
 ### Which AI model does AIKO use?
 AIKO uses models that can see images, through Ollama: Qwen3-VL 2B (`qwen3-vl:2b-instruct`) or Gemma 4 E4B (`gemma4:e4b`). Her memory uses `nomic-embed-text`. You can point `chat_model` in `config.json` at another Ollama model. For screen vision and pictures, choose a model that can see images.
@@ -105,4 +105,4 @@ Her poses live in `art/gen`, generated as edits of one master image so they shar
 - Screenshots are cut down to 1024 px; her past replies go back to the model cut short.
 
 ## License
-AIKO is free software under the [GNU GPL v3.0 or later](LICENSE). Her voice uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) and [piper-phonemize](https://crates.io/crates/piper-phonemize) with espeak-ng (GPL-3.0); the "Kristin" voice was trained on public-domain LibriVox recordings.
+AIKO is free software under the [GNU GPL v3.0 or later](LICENSE). Her voice uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) and [piper-phonemize](https://crates.io/crates/piper-phonemize) with espeak-ng (GPL-3.0); the voice is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).

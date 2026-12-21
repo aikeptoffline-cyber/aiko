@@ -112,7 +112,7 @@ rm -rf "$tmp"
 mkdir -p "$DATA"
 [ -f "$DATA/config.json" ] || printf '{ "chat_model": "%s" }\n' "$CHAT_MODEL" > "$DATA/config.json"
 
-say "All set. She'll download her voice (21 MB) the first time she speaks."
+say "All set. She'll download her voice (304 MB) the first time she speaks."
 if [ "$OS" = Darwin ]; then
   say "Starting AIKO. macOS will ask to allow Screen Recording the first time she looks at your screen."
   open "$APP"
