@@ -1,0 +1,16 @@
+# Keeps the SHA-pinned actions and Rust crates current. The cooldown makes Dependabot wait
+# before proposing a new release, so a hijacked version is usually caught and yanked first.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

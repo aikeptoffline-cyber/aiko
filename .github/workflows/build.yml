@@ -22,7 +22,9 @@ jobs:
           - { os: ubuntu-24.04, targets: x86_64-unknown-linux-gnu, bundles: "deb,rpm,appimage", name: linux-x64 }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Linux build dependencies (webview, screen capture, AppImage)
         if: runner.os == 'Linux'
@@ -32,11 +34,11 @@ jobs:
             libssl-dev build-essential clang libclang-dev cmake file libfuse2 \
             libxcb1-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev libegl-dev libgbm-dev
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin,x86_64-unknown-linux-gnu
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 20
 
@@ -48,7 +50,7 @@ jobs:
         shell: bash
         run: |
           for t in ${{ matrix.targets }}; do
-            npx --yes @tauri-apps/cli@2 build --target "$t" --bundles ${{ matrix.bundles }}
+            npx --yes @tauri-apps/cli@2.13.1 build --target "$t" --bundles ${{ matrix.bundles }}
           done
 
       - name: Collect installers
@@ -60,14 +62,14 @@ jobs:
           done
           ls -lh out
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: aiko-${{ matrix.name }}
           path: out/*
 
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: out/*
           prerelease: true
@@ -75,8 +77,10 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - name: Fetch the 3D libraries
         shell: bash
         run: ./scripts/vendor.sh
@@ -90,13 +94,13 @@ jobs:
         run: |
           choco install innosetup --no-progress -y
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DBuildExe=$PWD\src-tauri\target\release\aiko.exe" installer\aiko.iss
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: aiko-windows
           path: release/AIKO-Setup-*.exe
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: release/AIKO-Setup-*.exe
           prerelease: true
