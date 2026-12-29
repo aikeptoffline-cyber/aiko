@@ -1,6 +1,6 @@
 {
   "productName": "AIKO",
-  "version": "2.11.0",
+  "version": "2.11.1",
   "identifier": "local.companion",
   "build": { "frontendDist": "../ui" },
   "app": {
@@ -31,6 +31,6 @@
     "license": "GPL-3.0-or-later",
     "copyright": "AIKO contributors",
     "macOS": { "minimumSystemVersion": "11.0" },
-    "linux": { "deb": { "section": "utils" } }
+    "linux": { "appimage": { "bundleMediaFramework": true }, "deb": { "section": "utils" } }
   }
 }

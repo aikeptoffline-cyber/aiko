@@ -32,7 +32,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev \
             libssl-dev build-essential clang libclang-dev cmake file libfuse2 \
-            libxcb1-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev libegl-dev libgbm-dev
+            libxcb1-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev libegl-dev libgbm-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-alsa
 
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
@@ -49,6 +50,8 @@ jobs:
       - name: Build and bundle
         shell: bash
         run: |
+          # her voice in the AppImage
+          if [ "$RUNNER_OS" = Linux ]; then GSTREAMER_PLUGINS_DIR="$(./scripts/sound-plugins.sh)"; export GSTREAMER_PLUGINS_DIR; fi
           for t in ${{ matrix.targets }}; do
             npx --yes @tauri-apps/cli@2.13.1 build --target "$t" --bundles ${{ matrix.bundles }}
           done
