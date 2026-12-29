@@ -295,6 +295,37 @@ fn weather_request(text: &str) -> Option<String> {
     Some(place)
 }
 
+/// "search your brain for X" / "find X in my notes" / "what do my notes say about X" -> Some(X); "search brain" -> Some("").
+/// The app searches the notes itself: the model often skips the tool, and as a plain "search ..." it went to the web.
+fn brain_request(text: &str) -> Option<String> {
+    const ASKS: [&str; 5] = ["can you ", "could you ", "please ", "hey aiko, ", "aiko, "];
+    const VERBS: [&str; 9] = ["search in ", "search through ", "search ", "look in ", "look through ", "look into ", "check in ", "check ",
+        "what do "];
+    const FINDS: [&str; 6] = ["search for ", "search ", "look up ", "look for ", "find me ", "find "];
+    const WHOSE: [&str; 4] = ["your ", "my ", "the ", "our "];
+    const PLACES: [&str; 4] = ["second brain", "brain", "notes", "note"];
+    const LINKS: [&str; 5] = ["for ", "about ", "on ", "say about ", "say on "];
+    fn cut<'a>(t: &'a str, list: &[&str]) -> Option<&'a str> {
+        list.iter().find(|p| t.get(..p.len()).is_some_and(|h| h.eq_ignore_ascii_case(p))).map(|p| t[p.len()..].trim_start())
+    }
+    let mut t = text.trim().trim_end_matches(['?', '.', '!']).trim_end();
+    while let Some(rest) = cut(t, &ASKS) { t = rest; }
+    // place first: "search your brain for X"
+    if let Some(rest) = cut(t, &VERBS) {
+        let whose = cut(rest, &WHOSE);
+        if let Some(rest) = cut(whose.unwrap_or(rest), &PLACES) {
+            let after = rest.trim_start_matches([':', ',']).trim_start();
+            if after.is_empty() { return Some(String::new()); }
+            if let Some(q) = cut(after, &LINKS) { return Some(q.to_string()); }
+            if after.len() < rest.len() { return Some(after.to_string()); }
+        }
+    }
+    // place last: "find X in my notes"
+    let lower = t.to_ascii_lowercase();
+    let place = WHOSE.iter().flat_map(|w| PLACES.iter().map(move |p| format!(" in {w}{p}"))).find(|p| lower.ends_with(p.as_str()))?;
+    cut(&t[..t.len() - place.len()], &FINDS).map(|q| q.trim().to_string())
+}
+
 /// "search for X" / "look up X" / "research X" / "can you find X" -> Some(X)
 fn search_request(text: &str) -> Option<String> {
     const ASKS: [&str; 4] = ["can you ", "could you ", "please ", "hey there, "];
@@ -373,6 +404,10 @@ fn pushback(text: &str) -> bool {
         "it does exist", "it's real", "it is real", "not fake", "denial", "trust me", "you're mistaken", "it's a real"];
     let lower = text.to_lowercase().replace('’', "'");
     PHRASES.iter().any(|p| lower.contains(p))
+}
+
+fn passages(hits: &[brain::Hit]) -> String {
+    hits.iter().map(|h| format!("[{}] {}", h.note, h.text)).collect::<Vec<_>>().join("\n\n")
 }
 
 /// The first http(s) link in a message: the app reads it for her, or she invents what the page says.
@@ -715,10 +750,22 @@ async fn chat(
     let mut ask = text.clone();
     let mut read: Vec<Source> = vec![]; // web pages and searches she reads this turn, to learn from afterwards
     // questions about current facts are looked up before she answers, so she doesn't fill the gap from memory
-    let lookup = search_request(&text)
-        .or_else(|| (images.is_empty() && first_url(&text).is_none() && weather_request(&text).is_none())
-            .then(|| fact_question(&text)).flatten());
-    if let Some(query) = lookup {
+    let in_brain = brain_request(&text); // stays on this PC: never also looked up on the web
+    let lookup = if in_brain.is_some() { None } else {
+        search_request(&text).or_else(|| (images.is_empty() && first_url(&text).is_none() && weather_request(&text).is_none())
+            .then(|| fact_question(&text)).flatten())
+    };
+    if let Some(query) = &in_brain {
+        app.emit("status", "recalling").ok();
+        ask += &if query.is_empty() { "\n\n(They didn't say what to look for in the notes. Ask them.)".to_string() } else {
+            match state.brain.search(query, 5) {
+                Ok(hits) if hits.is_empty() => "\n\n(The notes folder is empty. Say so.)".to_string(),
+                Ok(hits) => format!("\n\n(The closest passages from the user's notes for \"{query}\". Answer from them and say which note. \
+                    If none of them is about it, say it isn't in the notes; invent nothing:\n{})", passages(&hits)),
+                Err(e) => format!("\n\n(Searching the notes failed: {e}. Tell them honestly.)"),
+            }
+        };
+    } else if let Some(query) = lookup {
         app.emit("status", "searching").ok();
         let results = tools::run("web_search", &json!({ "query": query }), "");
         ask += &format!("\n\n(Real web search results for your answer. Use them, say which site, invent nothing:\n{results})");
@@ -750,7 +797,8 @@ async fn chat(
         Some(Err(e)) => system += &format!("\n\nSaving the user's note failed ({e}). Tell them honestly."),
         None => {}
     }
-    let notes: Vec<_> = state.brain.search(&text, 4).into_iter().filter(|h| h.score > 0.5).collect();
+    let notes: Vec<_> = if in_brain.is_some() { vec![] } else { state.brain.search(&text, 4).unwrap_or_default() }
+        .into_iter().filter(|h| h.score > 0.5).collect();
     if !notes.is_empty() {
         system += "\n\nFrom the user's notes (your second brain). Use them when relevant and say which note:\n";
         for n in &notes { system += &format!("[{}] {}\n", n.note, n.text); }
@@ -829,11 +877,11 @@ async fn chat(
             let brain_tool = matches!(name, "search_brain" | "save_note");
             app.emit("status", if brain_tool { "recalling" } else { "searching" }).ok();
             let result = match name {
-                "search_brain" => {
-                    let hits = state.brain.search(&arg("query"), 5);
-                    if hits.is_empty() { "no notes found".to_string() }
-                    else { hits.iter().map(|h| format!("[{}] {}", h.note, h.text)).collect::<Vec<_>>().join("\n\n") }
-                }
+                "search_brain" => match state.brain.search(&arg("query"), 5) {
+                    Ok(hits) if hits.is_empty() => "no notes found".to_string(),
+                    Ok(hits) => passages(&hits),
+                    Err(e) => format!("error: {e}"),
+                },
                 "save_note" if saved_note.is_some() => "already saved".to_string(),
                 "save_note" => state.brain.save_note(&arg("title"), &arg("text"))
                     .map(|f| format!("saved as {f}")).unwrap_or_else(|e| format!("error: {e}")),
@@ -1353,6 +1401,21 @@ mod tests {
         assert_eq!(note_request("Take a note - call Marta on Friday").as_deref(), Some("call Marta on Friday"));
         assert_eq!(note_request("what notes do I have?"), None);
         assert_eq!(strip_mood("[joyful] Sure thing!"), "Sure thing!");
+    }
+
+    #[test]
+    fn brain_requests() {
+        for (t, q) in [("Search brain for basil seeds", "basil seeds"), ("search your brain for basil seeds?", "basil seeds"),
+            ("Can you search my notes about the 3D printer", "the 3D printer"), ("search brain: wifi setup", "wifi setup"),
+            ("look in your second brain for Marta's birthday", "Marta's birthday"), ("find the lamp recipe in my notes", "the lamp recipe"),
+            ("search for café opening hours in your brain", "café opening hours"), ("What do my notes say about Rust?", "Rust"),
+            ("search brain", ""), ("Please check my notes.", "")] {
+            assert_eq!(brain_request(t).as_deref(), Some(q), "{t}");
+        }
+        for t in ["search for brain tumors", "search brain tumors", "search brainstorming methods", "look up Rust", "my brain hurts",
+            "note this down: buy basil", "find a notes app", "é", ""] {
+            assert_eq!(brain_request(t), None, "{t}");
+        }
     }
 
     #[test]

@@ -76,17 +76,17 @@ impl Brain {
         Ok((indexed, removed))
     }
 
-    pub fn search(&self, query: &str, k: usize) -> Vec<Hit> {
-        let Ok(q) = embed(&self.model, &[format!("search_query: {query}")]) else { return vec![] };
+    pub fn search(&self, query: &str, k: usize) -> Result<Vec<Hit>, String> {
+        let q = embed(&self.model, &[format!("search_query: {query}")])?;
         let docs = self.docs.lock().unwrap();
         let mut scored: Vec<(f32, usize, usize)> = docs.iter().enumerate()
             .flat_map(|(di, d)| d.chunks.iter().enumerate().map(move |(ci, c)| (di, ci, c)))
             .map(|(di, ci, c)| (crate::cosine(&q[0], &c.emb), di, ci))
             .collect();
         scored.sort_by(|a, b| b.0.total_cmp(&a.0));
-        scored.into_iter().take(k)
+        Ok(scored.into_iter().take(k)
             .map(|(score, di, ci)| Hit { score, note: note_name(&docs[di].path), text: docs[di].chunks[ci].text.clone() })
-            .collect()
+            .collect())
     }
 
     /// Writes a new note (never overwrites) and indexes it right away. Returns its file name.
@@ -196,6 +196,21 @@ fn embed(model: &str, inputs: &[String]) -> Result<Vec<Vec<f32>>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Needs Ollama with nomic-embed-text: cargo test -- --ignored finds_the_right_note
+    #[test]
+    #[ignore]
+    fn finds_the_right_note() {
+        let dir = std::env::temp_dir().join(format!("aiko-search-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("Garden.md"), "Basil seeds go in the ground after the last frost, in full sun.").unwrap();
+        fs::write(dir.join("Printer.md"), "The 3D printer needs a 0.4 mm nozzle and a bed at 60 degrees.").unwrap();
+        let brain = Brain::open(dir.clone(), dir.join("index.json"), "nomic-embed-text");
+        brain.sync().unwrap();
+        assert_eq!(brain.search("when do I plant herbs", 5).unwrap()[0].note, "Garden");
+        assert!(Brain::open(dir.clone(), dir.join("index.json"), "no-such-model").search("x", 5).is_err(), "a failed search is not an empty one");
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn journal_appends_and_skips_repeats() {
