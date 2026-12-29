@@ -4,7 +4,7 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
 
-// ---------------------------------------------------------------- avatar: 3D if a VRM was dropped in, else 2D sprites
+// ---------------------------------------------------------------- avatar: 3D if a VRM was dropped in, else her moving rig, else plain sprites
 
 let avatar;
 try {
@@ -12,7 +12,13 @@ try {
   avatar = await (await import('./avatar3d.js')).start($('avatar'), vrm);
 } catch {
   $('avatar').replaceChildren();
-  avatar = (await import('./avatar2d.js')).start($('avatar'));
+  try {
+    avatar = await (await import('./avatar-rig.js')).start($('avatar'), voice);
+  } catch (e) { // no WebGL on this PC
+    console.warn('rig:', e);
+    $('avatar').replaceChildren();
+    avatar = (await import('./avatar2d.js')).start($('avatar'));
+  }
 }
 
 addEventListener('dragover', (e) => e.preventDefault());
@@ -337,7 +343,7 @@ const showGameMode = (on) => {
   $('gamemode').classList.toggle('on', on);
   $('gamemode').textContent = `🎮 Game mode: ${on ? 'on' : 'off'}`;
 };
-invoke('game_mode').then(([on, cpu]) => { showGameMode(on); onCpu = cpu; }).catch(() => {});
+invoke('game_mode').then(([on, cpu]) => { showGameMode(on); onCpu = cpu; avatar.light?.(cpu); }).catch(() => {});
 $('gamemode').onclick = async () => {
   const on = !$('gamemode').classList.contains('on');
   await invoke('set_game_mode', { on }).catch((err) => say(String(err)));
@@ -347,6 +353,7 @@ $('gamemode').onclick = async () => {
 };
 listen('gpu', (e) => {
   onCpu = e.payload.cpu;
+  avatar.light?.(onCpu);
   $('status').textContent = onCpu ? `${e.payload.what} is on: I moved to RAM to free your graphics card`
     : `${e.payload.what} closed: back on the graphics card`;
   setTimeout(() => { if (!busy) $('status').textContent = ''; }, 15000);

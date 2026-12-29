@@ -1,18 +1,12 @@
-// 2D avatar: poses on one shared canvas, each drawn in three soft-masked bands so she can move like a rig:
+import { outfit } from './outfit.js';
+
+// Her plain 2D look, for PCs where the moving rig (avatar-rig.js) can't run: poses on one shared canvas, each drawn in three soft-masked bands so she can move like a rig:
 // the waist stays put, chest and shoulders breathe, the head rides on top, sways and turns to the cursor,
 // and the irises (masked to the eye whites) look at it. Moods cross-fade; blinks and mouth flaps are instant.
 const MOODS = { charming: 'master', joyful: 'joyful', laughing: 'laughing', teasing: 'teasing', angry: 'angry', surprised: 'surprised', sad: 'sad' };
 const ACTIVITIES = { thinking: 'thinking', recalling: 'thinking', looking: 'tablet', searching: 'tablet', working: 'tablet', sleeping: 'sleepy' }; // state -> pose
 const TALK = { master: 'talk', teasing: 'teasing_talk', angry: 'angry_talk', tablet: 'tablet_talk' }; // pose -> mouth-open pose
 const POSES = ['master', 'blink', ...Object.values(MOODS).slice(1), 'thinking', 'tablet', 'sleepy', ...Object.values(TALK)];
-// accessories she can wear over any pose: full-canvas cutouts (sprites/acc-<name>.png, cut by art/accessories.ps1),
-// plus your own from her data folder. Each fills one slot (a new item replaces the one already there) and rides
-// on the layer that moves like the part it's worn on: head (sways and turns), upper (breathes) or lower (still).
-const ACCESSORIES = {
-  sunglasses: { label: 'Sunglasses', slot: 'eyes', layer: 'head' },
-  tape: { label: 'Tape', slot: 'mouth', layer: 'head', mute: true }, // no mouth under there to flap
-};
-const LAYERS = ['head', 'upper', 'lower'];
 const ARMED = new Set(['master', 'talk', 'blink']); // drawn armless (art/arms.ps1); separate arms swing on top
 const CANVAS = [687, 1024]; // source canvas, px
 const EYE_Y = 0.26; // eye height as a fraction of the canvas, for aiming the look
@@ -42,25 +36,16 @@ export function start(el) {
     });
   }
   // accessories: unmasked layers that move like their band, so an item crossing a band edge is never cut
-  const items = {}; // name -> { label, slot, layer, mute, img }
-  const outfit = {}, forced = {}; // slot -> name: what you picked, and what a mode puts on (tape, sunglasses)
-  function add(name, a) {
-    items[name]?.img.remove();
-    const layer = LAYERS.includes(a.layer) ? a.layer : 'head';
-    const img = Object.assign(document.createElement('img'), { className: 'acc', src: a.src ?? `sprites/acc-${name}.png`, alt: '', draggable: false });
-    el.querySelector(`.acc-layer.${layer}`).append(img);
-    items[name] = { label: a.label ?? name, slot: a.slot ?? name, layer, mute: !!a.mute, img };
-  }
-  // show what each slot holds: a mode's item wins while the mode is on, then your own pick comes back
-  function dress() {
-    taped = false;
-    for (const [name, it] of Object.entries(items)) {
-      const on = (forced[it.slot] ?? outfit[it.slot]) === name;
-      it.img.classList.toggle('on', on);
-      if (on && it.mute) taped = true;
-    }
-  }
-  for (const [name, a] of Object.entries(ACCESSORIES)) add(name, a);
+  const cutouts = {};
+  let taped = false;
+  const clothes = outfit((name, it) => {
+    cutouts[name]?.remove();
+    cutouts[name] = Object.assign(document.createElement('img'), { className: 'acc', src: it.src, alt: '', draggable: false });
+    el.querySelector(`.acc-layer.${it.layer}`).append(cutouts[name]);
+  }, (worn) => {
+    for (const [name, img] of Object.entries(cutouts)) img.classList.toggle('on', name in worn);
+    taped = Object.values(worn).some((it) => it.mute);
+  });
   // shoulder pivots, as canvas fractions
   fetch('sprites/arms.json').then((r) => r.json()).then((piv) => {
     for (const side of ['l', 'r']) el.querySelector(`.arm.${side}`).style.transformOrigin = `${piv[side][0] * 100}% ${piv[side][1] * 100}%`;
@@ -69,7 +54,7 @@ export function start(el) {
   addEventListener('resize', fit);
   fit();
 
-  let current = 'master', mood = 'charming', state = 'idle', sawScreen = false, calmTimer, taped = false;
+  let current = 'master', mood = 'charming', state = 'idle', sawScreen = false, calmTimer;
   poses.master.forEach((q) => q.classList.add('on'));
   rig.classList.add('armed');
   function show(p, instant = false) {
@@ -103,25 +88,7 @@ export function start(el) {
 
   const clamp = (v) => Math.max(-1, Math.min(1, v));
   return {
-    // a mode puts an accessory on or takes it off (tape while taped, sunglasses in incognito)
-    wear(name, on) {
-      const slot = items[name]?.slot;
-      if (!slot) return;
-      if (on) forced[slot] = name;
-      else if (forced[slot] === name) delete forced[slot];
-      dress();
-    },
-    // you put an item on (replacing whatever was in its slot) or take it off
-    choose(name, on) {
-      const slot = items[name]?.slot;
-      if (!slot) return;
-      if (on) outfit[slot] = name;
-      else if (outfit[slot] === name) delete outfit[slot];
-      dress();
-    },
-    // more items: [{ name, label, slot, layer, src }], e.g. your own from her data folder
-    add(list) { for (const a of list) add(a.name, a); dress(); },
-    wardrobe: () => Object.entries(items).map(([name, it]) => ({ name, label: it.label, slot: it.slot, on: outfit[it.slot] === name })),
+    ...clothes,
     state(s) { // idle | thinking | looking | working | talking | sleeping
       if (s === 'looking' || s === 'searching') sawScreen = true;
       if (s === 'idle' || s === 'sleeping') sawScreen = false;

@@ -17,7 +17,7 @@ Every installer asks which brain size you want and downloads only that one (plus
 
 You can switch later with the **2B / 4B** button; the other model downloads the first time you switch.
 
-**Windows 10/11:** **[download AIKO-Setup-2.10.3-beta.exe](https://github.com/aikeptoffline-cyber/aiko/releases/download/v2.10.3/AIKO-Setup-2.10.3-beta.exe)** (all versions are on [Releases](../../releases)) and run it. It installs WebView2 and Ollama if they're missing. The beta isn't code-signed: choose "More info" and "Run anyway".
+**Windows 10/11:** **[download AIKO-Setup-2.11.0-beta.exe](https://github.com/aikeptoffline-cyber/aiko/releases/download/v2.11.0/AIKO-Setup-2.11.0-beta.exe)** (all versions are on [Releases](../../releases)) and run it. It installs WebView2 and Ollama if they're missing. The beta isn't code-signed: choose "More info" and "Run anyway".
 
 **macOS 11+ and Linux (x86_64):**
 ```bash
@@ -38,7 +38,7 @@ It installs Ollama if needed, downloads your chosen model, and installs the newe
 - **Game mode (on by default):** while a game (Steam, Epic, Xbox, Riot, GOG, EA, Ubisoft, Rockstar, Battle.net) or a heavy graphics program (Blender, Photoshop, AutoCAD, SolidWorks, Fusion 360, Revit, Maya, DaVinci Resolve, Unreal, Unity…) runs, she moves out of your graphics card into regular RAM, and back when it closes. Toggle it in ☰. Add your own programs with `"heavy_apps": ["myapp"]` in config.json.
 - **Share a clip:** ☰ → 🎬 writes a short narration of what she's been up to (no names or private details), you edit it, and she records a vertical video of herself saying it in her voice, plus a picture. Nothing is posted: you watch it, tick that nothing private is in it, and it's saved to `Videos/AIKO` for you to post.
 - **Incognito:** ☰ → 🕶 Incognito: nothing from that chat is kept (no history, memories, web notes or journal). She wears sunglasses while it's on.
-- **Feels alive:** she breathes, blinks, sways her arms, follows your cursor, switches between a dozen poses, and wears accessories (tape, sunglasses).
+- **Feels alive:** she moves like a VTuber: she turns, tilts and leans, her hair swings, her eyes follow your cursor and her mouth follows her voice. She switches between a dozen poses and wears accessories (tape, sunglasses).
 
 ## AIKO compared with cloud AI companion apps
 | | AIKO | Cloud companion apps (Character.AI, Replika and similar) |
@@ -92,7 +92,7 @@ The beta isn't code-signed yet. On Windows, choose "More info" and then "Run any
 5. Installers: `npx @tauri-apps/cli@2 build` makes the `.dmg`/`.deb`/`.rpm`/`.AppImage`; Windows uses Inno Setup (`installer/aiko.iss`). Pushing a `v*` tag runs `.github/workflows/build.yml`, which builds all of them and attaches them to the release.
 
 ## Art
-Her poses live in `art/gen`, generated as edits of one master image so they share a canvas. `art/key.ps1` keys them off the green background into `ui/sprites`; `art/arms.ps1` cuts her arms into separate swinging layers; `art/accessories.ps1` cuts accessories (`art/accessories/<name>.png`, the master pose wearing the item) into overlays. To add a pose, generate it in Gemini as an edit of `art/gen/master.png` on the same #00FF00 background and run the scripts. Drop a `.vrm` file on her window to switch her to 3D.
+Her poses live in `art/gen`, generated as edits of one master image so they share a canvas. `art/key.ps1` keys them off the green background into `ui/sprites`; `art/arms.ps1` cuts her arms into separate swinging layers; `art/accessories.ps1` cuts accessories (`art/accessories/<name>.png`, the master pose wearing the item) into overlays. To add a pose, generate it in Gemini as an edit of `art/gen/master.png` on the same #00FF00 background and run the scripts. Her moving rig (`ui/rig`) is built from those sprites by `art/rig/build.sh`: run it again after changing her art. PCs without WebGL show the plain sprites. Drop a `.vrm` file on her window to switch her to 3D.
 
 **Accessories.** ☰ → 👗 Accessories puts items on her. Each item fills one spot (eyes, mouth, neck, head, waist…): a new item replaces the one already in that spot. Items move with the part of her they're worn on. Head items sway and turn with her head, chest and neck items breathe with her, and waist items stay still. To add your own, put a 687×1024 transparent PNG of the item, drawn on the master pose's canvas, in the `accessories` folder in her data (see "Where things live"). You can describe it in `accessories/accessories.json`:
 ```json
@@ -105,4 +105,4 @@ Her poses live in `art/gen`, generated as edits of one master image so they shar
 - Screenshots are cut down to 1024 px; her past replies go back to the model cut short.
 
 ## License
-AIKO is free software under the [GNU GPL v3.0 or later](LICENSE). Her voice uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) and [piper-phonemize](https://crates.io/crates/piper-phonemize) with espeak-ng (GPL-3.0); the voice is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).
+AIKO is free software under the [GNU GPL v3.0 or later](LICENSE). She moves with the [mesh-avatar](https://github.com/shinshin86/mesh-avatar-studio) engine (MIT). Her voice uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) and [piper-phonemize](https://crates.io/crates/piper-phonemize) with espeak-ng (GPL-3.0); the voice is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).

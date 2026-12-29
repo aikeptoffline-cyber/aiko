@@ -1,6 +1,6 @@
-﻿# AIKO 2.10.3 beta
+﻿# AIKO 2.11.0 beta
 
-`AIKO-Setup-2.10.3-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
+`AIKO-Setup-2.11.0-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
 
 Before the first run:
 1. Install Ollama: https://ollama.com
@@ -9,6 +9,12 @@ Before the first run:
 
 Memory, settings (`config.json`) and an optional `model.vrm` are kept in `%APPDATA%\local.companion`.
 
+## New in 2.11.0 beta
+- **She moves:** she's now a moving character, much like a VTuber. Her head turns and tilts, her hair swings, she shifts her weight, waves, leans in and laughs with her whole body, and her eyes follow your cursor in every mood. If your PC can't show it, she keeps her old look.
+- **New voice, Bella:** a more natural voice (Kokoro) that still runs only on your computer. It's a one-time 304 MB download the first time you turn her voice on.
+- **Lip sync:** her mouth follows her voice instead of flapping at a fixed speed.
+- **Ask her to search her brain:** "search your brain for X" or "what do my notes say about X?" looks through your notes and never goes to the web.
+- **Fixed:** on a small window, Quit could end up below the edge of the ☰ menu. The menu now starts at the top and scrolls if it needs to.
 ## New in 2.10.3 beta
 - **New default brain, Gemma 4 E4B** (Google, 6.6 GB): in tests it used her tools more reliably, read pictures better and understood more languages. Qwen3-VL 2B (1.9 GB) is still there for lighter PCs: pick it in the installer or switch with the **4B / 2B** button.
 - **Accessories:** ☰ → 👗 Accessories dresses her, one item per spot (a new one replaces the old). Items move with her head and body. Add your own PNGs in her data folder's `accessories/`.
