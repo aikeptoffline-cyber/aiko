@@ -3,7 +3,7 @@
 ; downloads whatever is missing, asks about shortcuts and her model size, then downloads the models.
 
 #define AppName "AIKO"
-#define AppVersion "2.11.1-beta"
+#define AppVersion "2.11.2-beta"
 #define AppExe "aiko.exe"
 #ifndef BuildExe
   ; local builds use a short target folder (Windows path limit); CI passes /DBuildExe=...

@@ -95,14 +95,17 @@ def looking_eyes(n, p):
     im = load(p); rgb = np.array(im.convert('RGB')).astype(int); irises = Image.new('RGBA', BIG); lids = Image.new('L', BIG, 0); white = big(im)
     whole = Image.open(SPRITES / 'surprised-iris.png').convert('RGBA'); full = iris_of('surprised')
     for i, (m, x0, x1, y0, y1) in enumerate(iris_of(p)):
-        pale = ((rgb.min(2) > 165) & (rgb.max(2) - rgb.min(2) < 34)).astype('uint8')
-        near = (abs(xx - (x0 + x1) / 2) < 32) & (abs(yy - (y0 + y1) / 2) < 22)
-        k, lab = cv2.connectedComponents(cv2.morphologyEx(((pale | m) & near).astype('uint8'), cv2.MORPH_OPEN, np.ones((3, 3), 'uint8')))
+        # the opening, up to the lash line: all that's neither skin nor lash, with what's left of the old iris under the lid
+        near = (abs(xx - (x0 + x1) / 2) < 33) & (yy > (y0 + y1) / 2 - 24) & (yy < (y0 + y1) / 2 + 22)
+        inside = ((rgb[..., 0] - rgb[..., 2] <= 12) & (rgb.max(2) >= 52) | (m > 0)) & near
+        k, lab = cv2.connectedComponents(inside.astype('uint8'), connectivity=4)
         c = lab == np.bincount(lab[(m > 0) & (lab > 0)]).argmax()
         hull = cv2.convexHull(np.argwhere(c)[:, ::-1].astype('int32'))[:, 0]
-        opening = poly([((x + .5) * 2, (y + .5) * 2) for x, y in hull], .8)
-        ball = Image.new('RGBA', BIG, (238, 239, 243, 255)); d = ImageDraw.Draw(ball); top = hull[:, 1].min() * 2
-        d.rectangle([0, 0, BIG[0], top + 7], fill=(196, 200, 214, 255))                      # the lid's shadow
+        cut = poly([((x + .5) * 2, (y + .5) * 2) for x, y in hull]); cut = ImageChops.lighter(cut, ImageChops.offset(cut, 0, -2))
+        opening = cut.filter(ImageFilter.GaussianBlur(.8))
+        ball = Image.new('RGBA', BIG, (238, 239, 243, 255))
+        ball.paste((196, 200, 214, 255), (0, 0), ImageChops.subtract(cut, ImageChops.offset(cut, 0, 8)))      # the lid's shadow
+        ball.paste((196, 200, 214, 255), (0, 0, BIG[0], int(hull[:, 1].min() * 2)))
         white.paste(ball.filter(ImageFilter.GaussianBlur(1)), (0, 0), opening)
         _, a0, a1, b0, b1 = full[i]; size = round((x1 - x0) * 2 * 1.02)
         r = whole.crop((a0, b0, a1, b1)); r.putalpha(ImageChops.multiply(r.getchannel('A'), poly([(a1 - a0) / 2 + (a1 - a0) / 2 * np.array([np.cos(t), np.sin(t) * (b1 - b0) / (a1 - a0)]) + (0, ((b1 - b0) - (a1 - a0)) / 2) for t in np.linspace(0, 6.28, 40)], .4, r.size)))

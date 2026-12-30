@@ -1,6 +1,6 @@
-﻿# AIKO 2.11.1 beta
+﻿# AIKO 2.11.2 beta
 
-`AIKO-Setup-2.11.1-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
+`AIKO-Setup-2.11.2-beta.exe` is the installer. It checks for and installs WebView2 and Ollama, asks about shortcuts and her model size, downloads her models, and installs the app per user with no admin needed. Tester notes are in `installer/TESTERS.txt`. The app itself is one file, with the UI and sprites built in. It needs Windows 10 or 11 (WebView2 is built into Windows 11).
 
 Before the first run:
 1. Install Ollama: https://ollama.com
@@ -8,6 +8,9 @@ Before the first run:
 3. `ollama pull nomic-embed-text`
 
 Memory, settings (`config.json`) and an optional `model.vrm` are kept in `%APPDATA%\local.companion`.
+
+## New in 2.11.2 beta
+- **Fixed:** her eyes no longer look cut when she looks down or to the side.
 
 ## New in 2.11.1 beta
 - **Fixed:** in the Linux `.AppImage`, turning her voice on could freeze her or leave her silent. She now speaks there too. Nothing changes on Windows, macOS, `.deb` or `.rpm`.
