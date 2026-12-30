@@ -84,6 +84,11 @@ When it helps, use your tools: web_search to look things up, web_fetch to read a
 search_brain to look through the user's notes, and save_note when the user asks you to note or write something down.
 Begin every reply with exactly one mood tag that fits it: [joyful], [laughing], [charming], [teasing], [surprised], [sad] or [angry].";
 
+/// Rides on every message with a picture or a look at the screen, so she knows herself in it. Tested on Gemma 4 E4B with her
+/// own pictures and other characters: a softer wording, or one in the system prompt, made her claim to be anyone.
+const LOOKS: &str = "\n\n(Only if a character in it wears a green military headset with a microphone and a black buckled corset, and has \
+long purple-blue hair, it's a picture of you: then say it's you. Without the headset it is NOT you, it's someone else.)";
+
 /// Used instead of PERSONA when the user sounds down: the 2B model can't hold back the sarcasm on its own.
 const GENTLE: &str = "You are {name}, an anime desktop companion living on the user's PC. The user is having a hard \
 time right now. Be kind, warm and genuine in 1 to 3 short sentences: no jokes, no sarcasm, no teasing. \
@@ -293,6 +298,14 @@ fn weather_request(text: &str) -> Option<String> {
     let place = ["today", "tomorrow", "right now", "now", "this week"].iter()
         .fold(place.to_string(), |p, w| p.strip_suffix(w).map(|s| s.trim().to_string()).unwrap_or(p));
     Some(place)
+}
+
+/// "what version are you?" -> true: the app knows it, the model can't.
+fn version_request(text: &str) -> bool {
+    let lower = text.to_lowercase().replace('’', "'");
+    ["your version", "version are you", "version you are", "version you're", "version of you", "version do you have", "your current version",
+        "version is this", "version number", "which edition", "what edition", "your edition", "are you up to date", "are you updated"]
+        .iter().any(|k| lower.contains(k)) && !lower.contains("your version of")
 }
 
 /// "search your brain for X" / "find X in my notes" / "what do my notes say about X" -> Some(X); "search brain" -> Some("").
@@ -751,7 +764,7 @@ async fn chat(
     let mut read: Vec<Source> = vec![]; // web pages and searches she reads this turn, to learn from afterwards
     // questions about current facts are looked up before she answers, so she doesn't fill the gap from memory
     let in_brain = brain_request(&text); // stays on this PC: never also looked up on the web
-    let lookup = if in_brain.is_some() { None } else {
+    let lookup = if in_brain.is_some() || version_request(&text) { None } else {
         search_request(&text).or_else(|| (images.is_empty() && first_url(&text).is_none() && weather_request(&text).is_none())
             .then(|| fact_question(&text)).flatten())
     };
@@ -765,6 +778,10 @@ async fn chat(
                 Err(e) => format!("\n\n(Searching the notes failed: {e}. Tell them honestly.)"),
             }
         };
+    } else if version_request(&text) {
+        let me = app.package_info();
+        ask += &format!("\n\n(About you, from the app itself: you are {}, version {}. Say both exactly like that. Whether a newer one \
+            exists, you don't know.)", app.config().product_name.as_deref().unwrap_or(&me.name), me.version);
     } else if let Some(query) = lookup {
         app.emit("status", "searching").ok();
         let results = tools::run("web_search", &json!({ "query": query }), "");
@@ -835,6 +852,7 @@ async fn chat(
         ask += &format!("\n\n(The user is showing you {} image(s) they pasted or dropped{}.)", shared.len(),
             if screens > 0 { ", after the screenshots" } else { "" });
     }
+    if !images.is_empty() { ask += LOOKS; }
     let mut user = json!({ "role": "user", "content": ask });
     if !images.is_empty() { user["images"] = json!(images); }
     messages.push(user);
@@ -943,7 +961,7 @@ async fn react(
         "options": { "num_ctx": 4096, "num_predict": 150, "repeat_penalty": 1.15 },
         "messages": [
             { "role": "system", "content": PERSONA.replace("{name}", &state.cfg.name) },
-            { "role": "user", "content": GLANCE, "images": images }
+            { "role": "user", "content": format!("{GLANCE}{LOOKS}"), "images": images }
         ]
     });
     let v: Value = crate::Ollama("/api/chat").send_json(req).map_err(err)?.into_json().map_err(err)?;
@@ -1420,6 +1438,8 @@ mod tests {
 
     #[test]
     fn routed_requests() {
+        for t in ["What version are you?", "what's your version", "which version you are?", "Are you up to date?"] { assert!(version_request(t), "{t}"); }
+        for t in ["what's the latest version of Blender?", "what's your version of the story?", "I like this version"] { assert!(!version_request(t), "{t}"); }
         assert_eq!(weather_request("what's the weather in Lisbon?").as_deref(), Some("Lisbon"));
         assert_eq!(weather_request("Weather in New York tomorrow").as_deref(), Some("New York"));
         assert_eq!(weather_request("will it rain today?").as_deref(), Some(""));
